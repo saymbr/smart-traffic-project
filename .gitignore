@@ -1,0 +1,15 @@
+# Environnement virtuel Python
+venv/
+iot-simulator/venv/
+
+# Fichiers Python temporaires
+__pycache__/
+*.py[cod]
+
+# Configuration locale
+.env
+
+# IDE
+.vscode/
+.idea/
+.pytest_cache/

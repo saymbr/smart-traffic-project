@@ -1,0 +1,4 @@
+pika
+pydantic
+pytest
+python-dotenv

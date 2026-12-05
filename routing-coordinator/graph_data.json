@@ -1,0 +1,229 @@
+{
+  "_comment": "Coordinates and street names are APPROXIMATE placeholders: replace them with the real Agadir data. length_km is computed from coordinates unless given. bhns=true marks a dedicated BHNS segment (exclusive Redis lock).",
+  "intersections": [
+    {
+      "id": "C1",
+      "name": "Marina",
+      "lat": 30.432,
+      "lon": -9.61
+    },
+    {
+      "id": "C2",
+      "name": "Place Al Amal",
+      "lat": 30.432,
+      "lon": -9.598
+    },
+    {
+      "id": "C3",
+      "name": "Boulevard Mohammed V",
+      "lat": 30.432,
+      "lon": -9.586
+    },
+    {
+      "id": "C4",
+      "name": "Avenue des FAR",
+      "lat": 30.432,
+      "lon": -9.574
+    },
+    {
+      "id": "C5",
+      "name": "Rond-point Anza",
+      "lat": 30.432,
+      "lon": -9.562
+    },
+    {
+      "id": "C6",
+      "name": "Boulevard du 20 Août",
+      "lat": 30.422,
+      "lon": -9.61
+    },
+    {
+      "id": "C7",
+      "name": "Souk El Had",
+      "lat": 30.422,
+      "lon": -9.598
+    },
+    {
+      "id": "C8",
+      "name": "Avenue Hassan II",
+      "lat": 30.422,
+      "lon": -9.586
+    },
+    {
+      "id": "C9",
+      "name": "Place Salam",
+      "lat": 30.422,
+      "lon": -9.574
+    },
+    {
+      "id": "C10",
+      "name": "Avenue Mohammed VI",
+      "lat": 30.422,
+      "lon": -9.562
+    },
+    {
+      "id": "C11",
+      "name": "Founty",
+      "lat": 30.412,
+      "lon": -9.61
+    },
+    {
+      "id": "C12",
+      "name": "Avenue du 29 Février",
+      "lat": 30.412,
+      "lon": -9.598
+    },
+    {
+      "id": "C13",
+      "name": "Boulevard Abderrahim Bouabid",
+      "lat": 30.412,
+      "lon": -9.586
+    },
+    {
+      "id": "C14",
+      "name": "Rond-point Tilila",
+      "lat": 30.412,
+      "lon": -9.574
+    },
+    {
+      "id": "C15",
+      "name": "CHU Souss-Massa",
+      "lat": 30.412,
+      "lon": -9.562
+    }
+  ],
+  "segments": [
+    {
+      "id": "S1",
+      "from": "C1",
+      "to": "C2",
+      "bhns": false
+    },
+    {
+      "id": "S2",
+      "from": "C2",
+      "to": "C3",
+      "bhns": false
+    },
+    {
+      "id": "S3",
+      "from": "C3",
+      "to": "C4",
+      "bhns": false
+    },
+    {
+      "id": "S4",
+      "from": "C4",
+      "to": "C5",
+      "bhns": false
+    },
+    {
+      "id": "S5",
+      "from": "C6",
+      "to": "C7",
+      "bhns": true
+    },
+    {
+      "id": "S6",
+      "from": "C7",
+      "to": "C8",
+      "bhns": true
+    },
+    {
+      "id": "S7",
+      "from": "C8",
+      "to": "C9",
+      "bhns": true
+    },
+    {
+      "id": "S8",
+      "from": "C9",
+      "to": "C10",
+      "bhns": true
+    },
+    {
+      "id": "S9",
+      "from": "C11",
+      "to": "C12",
+      "bhns": false
+    },
+    {
+      "id": "S10",
+      "from": "C12",
+      "to": "C13",
+      "bhns": false
+    },
+    {
+      "id": "S11",
+      "from": "C13",
+      "to": "C14",
+      "bhns": false
+    },
+    {
+      "id": "S12",
+      "from": "C14",
+      "to": "C15",
+      "bhns": false
+    },
+    {
+      "id": "S13",
+      "from": "C1",
+      "to": "C6",
+      "bhns": false
+    },
+    {
+      "id": "S14",
+      "from": "C2",
+      "to": "C7",
+      "bhns": false
+    },
+    {
+      "id": "S15",
+      "from": "C3",
+      "to": "C8",
+      "bhns": false
+    },
+    {
+      "id": "S16",
+      "from": "C4",
+      "to": "C9",
+      "bhns": false
+    },
+    {
+      "id": "S17",
+      "from": "C5",
+      "to": "C10",
+      "bhns": false
+    },
+    {
+      "id": "S18",
+      "from": "C6",
+      "to": "C11",
+      "bhns": false
+    },
+    {
+      "id": "S19",
+      "from": "C7",
+      "to": "C12",
+      "bhns": false
+    },
+    {
+      "id": "S20",
+      "from": "C8",
+      "to": "C13",
+      "bhns": false
+    },
+    {
+      "id": "S21",
+      "from": "C9",
+      "to": "C14",
+      "bhns": false
+    },
+    {
+      "id": "S22",
+      "from": "C10",
+      "to": "C15",
+      "bhns": false
+    }
+  ]
+}

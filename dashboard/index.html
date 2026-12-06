@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Agadir Onde Verte — Centre de Contrôle SAMU &amp; BHNS Amalway</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%230b1220' stroke='%2310b981' stroke-width='2'/%3E%3Cpath d='M5 14h4l2.2-5 3.1 10 2.3-5H23' fill='none' stroke='%2334d399' stroke-width='2.3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- ==================== TOP COMMAND BAR ==================== -->
+    <header class="topbar">
+      <div class="topbar-brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="22" height="22" fill="none">
+            <rect x="2" y="2" width="24" height="24" rx="7" fill="rgba(16,185,129,0.16)" stroke="#10b981" stroke-width="1.6"/>
+            <path d="M5.5 14h4l2.2-5 3.1 10 2.3-5h5.4" stroke="#34d399" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <span class="brand-title">AGADIR <span class="accent">ONDE VERTE</span></span>
+          <span class="brand-sub">NOC SAMU · Corridor BHNS Amalway · 15 Intersections</span>
+        </div>
+      </div>
+
+      <nav class="topbar-nav" role="tablist" aria-label="Vues du centre de contrôle">
+        <button class="nav-tab active" data-tab="map" role="tab" aria-selected="true">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M2.5 5.2L7 3.5l6 2 4.5-1.7v11L13 16.5l-6-2-4.5 1.7v-11Z"/>
+            <path d="M7 3.5v11M13 5.5v11"/>
+          </svg>
+          <span>Carte</span>
+        </button>
+        <button class="nav-tab" data-tab="junctions" role="tab" aria-selected="false">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <rect x="6.5" y="2.5" width="7" height="15" rx="2.5"/>
+            <circle cx="10" cy="6.2" r="1.2" fill="currentColor"/>
+            <circle cx="10" cy="10" r="1.2" fill="currentColor"/>
+            <circle cx="10" cy="13.8" r="1.2" fill="currentColor"/>
+          </svg>
+          <span>Carrefours</span>
+          <span class="nav-badge" id="nav-badge-nodes">15</span>
+        </button>
+        <button class="nav-tab" data-tab="supervision" role="tab" aria-selected="false">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M3 15.5h14M4.5 12l3.3-3.8 3 2.5L15.5 5"/>
+          </svg>
+          <span>Supervision</span>
+        </button>
+        <button class="nav-tab" data-tab="events" role="tab" aria-selected="false">
+          <svg viewBox="0 0 20 20" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7">
+            <path d="M4 5.5h12M4 10h12M4 14.5h8"/>
+          </svg>
+          <span>RabbitMQ</span>
+          <span class="nav-badge nav-badge-muted" id="nav-badge-events">0</span>
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <button class="btn-matchday" id="btn-matchday-top" title="Simuler un pic de trafic Match-Day au Grand Stade Adrar">
+          <span class="dot-pulse"></span>
+          <span id="matchday-top-label">Match-Day</span>
+        </button>
+
+        <button class="conn-pill" id="btn-conn-config" title="Configurer les endpoints backend et la clé opérateur">
+          <span class="conn-dot" id="conn-dot"></span>
+          <span id="conn-label">CONNEXION…</span>
+        </button>
+
+        <div class="clock-pill" id="utc-clock" title="Horloge UTC">--:--:--</div>
+      </div>
+    </header>
+
+    <!-- Backend config popover -->
+    <div class="popover hidden" id="config-popover" role="dialog" aria-label="Configuration des services">
+      <div class="popover-head">
+        <span>Connexion Microservices</span>
+        <button class="icon-btn-sm" id="btn-close-config" aria-label="Fermer">✕</button>
+      </div>
+      <div class="popover-body">
+        <label class="field-label">
+          <span>Junction Service (Étudiant 3)</span>
+          <input type="url" id="cfg-junction-url" placeholder="http://localhost:8001">
+        </label>
+        <label class="field-label">
+          <span>Routing Coordinator (Étudiant 1)</span>
+          <input type="url" id="cfg-routing-url" placeholder="http://localhost:8000">
+        </label>
+        <label class="field-label">
+          <span>Clé opérateur <code>X-API-Key</code></span>
+          <input type="password" id="cfg-api-key" placeholder="AGADIR-SAMU-2026">
+        </label>
+        <label class="checkbox-row">
+          <input type="checkbox" id="cfg-send-commands" checked>
+          <span>Relayer les commandes Onde Verte simulées vers FastAPI</span>
+        </label>
+        <div class="popover-status" id="cfg-status">Mode : détection automatique</div>
+        <div class="popover-foot">
+          <button class="btn btn-ghost btn-sm" id="btn-cfg-reset">Défaut</button>
+          <button class="btn btn-primary btn-sm" id="btn-cfg-save">Appliquer &amp; tester</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== MAIN WORKSPACE ==================== -->
+    <main class="workspace">
+      <!-- ==================== TAB 1: MAP ==================== -->
+      <section class="tab-view active" id="view-map" role="tabpanel">
+        <div class="map-stage">
+          <div id="map" aria-label="Carte interactive d'Agadir"></div>
+
+          <!-- Top-Left Live Telemetry Ribbon -->
+          <div class="kpi-ribbon" id="kpi-ribbon">
+            <div class="kpi-chip">
+              <span class="kpi-chip-lbl">En ligne</span>
+              <span class="kpi-chip-val emerald" id="kpi-online">15/15</span>
+            </div>
+            <div class="kpi-sep"></div>
+            <div class="kpi-chip">
+              <span class="kpi-chip-lbl">Onde Verte</span>
+              <span class="kpi-chip-val emerald" id="kpi-preempt">0</span>
+            </div>
+            <div class="kpi-sep"></div>
+            <div class="kpi-chip">
+              <span class="kpi-chip-lbl">Alertes RP</span>
+              <span class="kpi-chip-val amber" id="kpi-alerts">0</span>
+            </div>
+            <div class="kpi-sep"></div>
+            <div class="kpi-chip">
+              <span class="kpi-chip-lbl">Congestion</span>
+              <span class="kpi-chip-val" id="kpi-cong">0%</span>
+            </div>
+            <div class="kpi-sep"></div>
+            <div class="kpi-chip">
+              <span class="kpi-chip-lbl">Latence</span>
+              <span class="kpi-chip-val sky" id="kpi-latency">-- ms</span>
+            </div>
+          </div>
+
+          <!-- Top-Right Map Quick Controls -->
+          <div class="map-tools">
+            <button class="map-tool-btn active" id="btn-toggle-dock" title="Afficher/masquer le panneau tactique">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
+                <rect x="2.5" y="3.5" width="15" height="13" rx="2"/>
+                <path d="M7.5 3.5v13"/>
+              </svg>
+            </button>
+            <button class="map-tool-btn" id="btn-fit-map" title="Recentrer sur Agadir">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
+                <path d="M3.5 7V4.5a1 1 0 0 1 1-1H7M13 3.5h2.5a1 1 0 0 1 1 1V7M16.5 13v2.5a1 1 0 0 1-1 1H13M7 16.5H4.5a1 1 0 0 1-1-1V13"/>
+                <circle cx="10" cy="10" r="2"/>
+              </svg>
+            </button>
+            <button class="map-tool-btn" id="btn-zoom-in" title="Zoom avant">+</button>
+            <button class="map-tool-btn" id="btn-zoom-out" title="Zoom arrière">−</button>
+            <button class="map-tool-btn" id="btn-open-inspector" title="Inspecteur Machine à États (FSM)">
+              <svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7">
+                <circle cx="5" cy="10" r="2.2"/>
+                <circle cx="15" cy="5.5" r="2.2"/>
+                <circle cx="15" cy="14.5" r="2.2"/>
+                <path d="M7.1 9.1l5.8-2.7M7.1 10.9l5.8 2.7"/>
+              </svg>
+            </button>
+          </div>
+
+          <!-- Left Collapsible Tactical Dock -->
+          <aside class="tactical-dock" id="tactical-dock" aria-label="Panneau tactique">
+            <!-- Ambulances -->
+            <div class="dock-card">
+              <div class="dock-card-head">
+                <span class="dock-title">Unités SAMU</span>
+                <div class="speed-group" aria-label="Vitesse simulation">
+                  <button class="speed-btn" id="btn-sim-pause" title="Pause / Lecture">⏸</button>
+                  <button class="speed-btn" data-speed="0.5">0.5×</button>
+                  <button class="speed-btn active" data-speed="1">1×</button>
+                  <button class="speed-btn" data-speed="2">2×</button>
+                </div>
+              </div>
+              <div class="amb-list" id="amb-list"></div>
+              <div class="dock-btn-row">
+                <button class="btn btn-rose btn-xs" id="btn-dispatch-p1">+ SAMU-1 (P1)</button>
+                <button class="btn btn-sky btn-xs" id="btn-dispatch-p2">+ SAMU-2 (P2)</button>
+              </div>
+            </div>
+
+            <!-- Chaos & Match-Day -->
+            <div class="dock-card">
+              <div class="dock-card-head">
+                <span class="dock-title">Scénarios &amp; Pannes</span>
+                <span class="chip-muted" id="crashed-counter-pill">0 panne</span>
+              </div>
+              <button class="btn-surge-wide" id="btn-matchday-dock">
+                <span class="surge-icon">⚡</span>
+                <span class="surge-text">
+                  <strong>Simulation Match-Day</strong>
+                  <small>Pic trafic Grand Stade Adrar</small>
+                </span>
+                <span class="toggle-pill" id="matchday-toggle-pill">OFF</span>
+              </button>
+              <div class="sub-label">Blackout sectoriel (3 contrôleurs)</div>
+              <div class="blackout-grid">
+                <button class="btn btn-danger-outline btn-xs" data-blackout="center">Centre</button>
+                <button class="btn btn-danger-outline btn-xs" data-blackout="east">Est</button>
+                <button class="btn btn-danger-outline btn-xs" data-blackout="south">Sud</button>
+              </div>
+              <button class="btn btn-emerald-outline btn-xs btn-full" id="btn-reset-all">
+                ↺ Tout restaurer (15/15 ONLINE)
+              </button>
+            </div>
+
+            <!-- Compact RabbitMQ Event Ticker -->
+            <div class="dock-card dock-card-grow">
+              <div class="dock-card-head">
+                <span class="dock-title">Flux RabbitMQ</span>
+                <button class="link-btn" id="btn-goto-events">Voir tout →</button>
+              </div>
+              <div class="mini-events" id="mini-events"></div>
+            </div>
+          </aside>
+
+          <!-- Slide-Out Right FSM Inspector Drawer -->
+          <aside class="fsm-drawer" id="fsm-drawer" aria-label="Inspecteur machine à états">
+            <div class="drawer-head">
+              <div>
+                <div class="drawer-eyebrow" id="fsm-node-id">N07_AV_HASSAN_II</div>
+                <h2 class="drawer-title" id="fsm-node-name">Sélectionnez une intersection</h2>
+                <div class="drawer-sub" id="fsm-node-meta">Cliquez sur un feu ou rond-point sur la carte</div>
+              </div>
+              <button class="icon-btn" id="btn-close-fsm" aria-label="Fermer l'inspecteur">✕</button>
+            </div>
+
+            <div class="drawer-body" id="fsm-drawer-body">
+              <!-- Live SVG Finite State Machine -->
+              <div class="panel-box">
+                <div class="panel-box-head">
+                  <span>Machine à états en direct (FSM)</span>
+                  <span class="state-pill" id="fsm-state-badge">NORMAL</span>
+                </div>
+                <div class="fsm-svg-wrap" id="fsm-svg-wrap"></div>
+                <p class="fsm-explain" id="fsm-explain"></p>
+              </div>
+
+              <!-- Live Telemetry & Redis Heartbeat TTL -->
+              <div class="panel-box">
+                <div class="panel-box-head">
+                  <span>Heartbeat Redis</span>
+                  <span class="mono-sm no-caps" id="fsm-hb-label">TTL 3s / 3s</span>
+                </div>
+                <div class="ttl-bar-track">
+                  <div class="ttl-bar-fill" id="fsm-ttl-bar" style="width:100%"></div>
+                </div>
+                <div class="telem-grid">
+                  <div class="telem-cell">
+                    <span>Phase SPaT</span>
+                    <strong id="fsm-spat-phase">RED</strong>
+                  </div>
+                  <div class="telem-cell">
+                    <span>Compte à rebours</span>
+                    <strong id="fsm-spat-rem">-- s</strong>
+                  </div>
+                  <div class="telem-cell">
+                    <span>File d'attente</span>
+                    <strong id="fsm-queue">0 véh.</strong>
+                  </div>
+                  <div class="telem-cell">
+                    <span>Congestion moy.</span>
+                    <strong id="fsm-cong">0%</strong>
+                  </div>
+                  <div class="telem-cell telem-wide">
+                    <span>Verrou Mutex Redis (TTL 15s)</span>
+                    <strong id="fsm-mutex">Libre</strong>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Manual Preemption Commands -->
+              <div class="panel-box">
+                <div class="panel-box-head">
+                  <span>Commander le contrôleur</span>
+                  <span class="mono-xs">POST /command</span>
+                </div>
+                <div class="cmd-grid">
+                  <button class="btn btn-slate btn-sm" data-node-cmd="NORMAL">NORMAL</button>
+                  <button class="btn btn-amber btn-sm" data-node-cmd="FLUSHING">FLUSHING</button>
+                  <button class="btn btn-emerald btn-sm" data-node-cmd="GREEN_WAVE">GREEN_WAVE</button>
+                </div>
+                <div class="fault-action-wrap">
+                  <button class="btn btn-danger btn-full" id="btn-fsm-toggle-fault">
+                    Simuler une panne (Stop Heartbeat)
+                  </button>
+                </div>
+              </div>
+
+              <!-- Recent Transitions Log -->
+              <div class="panel-box">
+                <div class="panel-box-head">
+                  <span>Historique des transitions</span>
+                  <span class="mono-xs" id="fsm-trans-count">0</span>
+                </div>
+                <div class="trans-list" id="fsm-trans-list">
+                  <div class="empty-hint">Aucune transition enregistrée.</div>
+                </div>
+              </div>
+            </div>
+          </aside>
+
+          <!-- Bottom-Left Legend & Layer Controls -->
+          <div class="map-legend" id="map-legend">
+            <div class="legend-toggles">
+              <label class="layer-chip"><input type="checkbox" id="lyr-traffic" checked><span>Trafic 60fps</span></label>
+              <label class="layer-chip"><input type="checkbox" id="lyr-congestion" checked><span>Congestion</span></label>
+              <label class="layer-chip"><input type="checkbox" id="lyr-bhns" checked><span>BHNS</span></label>
+              <label class="layer-chip"><input type="checkbox" id="lyr-labels" checked><span>Noms</span></label>
+            </div>
+            <div class="legend-swatches">
+              <span class="sw"><i style="background:#10b981"></i>Fluide / Vert</span>
+              <span class="sw"><i style="background:#f59e0b"></i>Modéré / Flush</span>
+              <span class="sw"><i style="background:#f43f5e"></i>Dense / Panne</span>
+              <span class="sw"><i style="background:#38bdf8"></i>Rond-point</span>
+              <span class="sw"><i style="background:#8b5cf6"></i>BHNS</span>
+            </div>
+          </div>
+
+          <!-- Bottom-Right Keyless Basemap Switcher (Zero CARTO) -->
+          <div class="basemap-bar" role="group" aria-label="Fond de carte">
+            <button class="bm-btn active" data-basemap="dark">Sombre</button>
+            <button class="bm-btn" data-basemap="osm">OSM</button>
+            <button class="bm-btn" data-basemap="light">Clair</button>
+            <button class="bm-btn" data-basemap="sat">Satellite</button>
+            <button class="bm-btn" data-basemap="offline">Local</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 2: JUNCTIONS TABLE ==================== -->
+      <section class="tab-view" id="view-junctions" role="tabpanel">
+        <div class="page-container">
+          <div class="page-header">
+            <div>
+              <h1>Les 15 Intersections d'Agadir</h1>
+              <p>10 feux tricolores intelligents (cycle SPaT + préemption) &amp; 5 ronds-points non signalisés (radar passif + alerte agent).</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-danger-outline btn-sm" data-blackout="center">Blackout Centre</button>
+              <button class="btn btn-danger-outline btn-sm" data-blackout="east">Blackout Est</button>
+              <button class="btn btn-danger-outline btn-sm" data-blackout="south">Blackout Sud</button>
+              <button class="btn btn-emerald btn-sm" id="btn-reset-table">↺ Tout restaurer</button>
+            </div>
+          </div>
+
+          <div class="toolbar">
+            <div class="filter-pills" id="node-filter-pills">
+              <button class="pill active" data-nfilter="all">Tous <span id="cnt-all">15</span></button>
+              <button class="pill" data-nfilter="SIGNALIZED_LIGHT">Feux intelligents <span id="cnt-sig">10</span></button>
+              <button class="pill" data-nfilter="UNSIGNALIZED_ROUNDABOUT">Ronds-points <span id="cnt-rb">5</span></button>
+              <button class="pill" data-nfilter="preempted">Préemptés / Alertes <span id="cnt-pre">0</span></button>
+              <button class="pill" data-nfilter="crashed">En panne <span id="cnt-crash">0</span></button>
+            </div>
+            <input type="search" class="search-input" id="node-search" placeholder="Rechercher un carrefour, quartier ou ID…">
+          </div>
+
+          <div class="table-card">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Intersection</th>
+                  <th>Type</th>
+                  <th>État FSM</th>
+                  <th>Phase SPaT</th>
+                  <th>Heartbeat Redis</th>
+                  <th>Congestion</th>
+                  <th>File</th>
+                  <th>Mutex</th>
+                  <th class="col-right">Actions rapides</th>
+                </tr>
+              </thead>
+              <tbody id="nodes-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 3: SUPERVISION & LATENCY ==================== -->
+      <section class="tab-view" id="view-supervision" role="tabpanel">
+        <div class="page-container">
+          <div class="page-header">
+            <div>
+              <h1>Supervision &amp; Métriques de Latence</h1>
+              <p>Mesures temps réel des temps de réponse REST, préemption Onde Verte, recalcul Dijkstra et récupération de panne.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-ghost btn-sm" id="btn-export-png">⬇ Graphique PNG</button>
+              <button class="btn btn-primary btn-sm" id="btn-export-csv">⬇ Exporter CSV</button>
+            </div>
+          </div>
+
+          <div class="metric-cards">
+            <div class="m-card">
+              <span class="m-label">Latence API / Poll (moy.)</span>
+              <strong class="m-value sky" id="sup-api-avg">-- ms</strong>
+              <span class="m-sub" id="sup-api-p95">p95 : -- ms</span>
+            </div>
+            <div class="m-card">
+              <span class="m-label">Préemption Onde Verte (E2E)</span>
+              <strong class="m-value emerald" id="sup-preempt-avg">-- ms</strong>
+              <span class="m-sub" id="sup-cmd-total">0 commandes traitées</span>
+            </div>
+            <div class="m-card">
+              <span class="m-label">Recalcul Dijkstra</span>
+              <strong class="m-value violet" id="sup-dijkstra-avg">-- ms</strong>
+              <span class="m-sub" id="sup-reroutes">0 reroutages panne</span>
+            </div>
+            <div class="m-card">
+              <span class="m-label">Récupération de Panne</span>
+              <strong class="m-value amber" id="sup-recovery-avg">-- ms</strong>
+              <span class="m-sub">Objectif SLA &lt; 500 ms</span>
+            </div>
+            <div class="m-card">
+              <span class="m-label">Alertes Agent (Ronds-Points)</span>
+              <strong class="m-value" id="sup-alerts-total">0</strong>
+              <span class="m-sub" id="sup-uptime">Mode : --</span>
+            </div>
+          </div>
+
+          <div class="charts-grid">
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <h3>Latence temps réel (ms)</h3>
+                  <small>RTT API /nodes (cyan) &amp; préemption E2E (émeraude)</small>
+                </div>
+                <span class="mono-xs" id="chart-lat-samples">0 échantillons</span>
+              </div>
+              <canvas id="canvas-latency" height="210"></canvas>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <h3>Congestion réseau Agadir (%)</h3>
+                  <small>Moyenne globale 56 arêtes (ambre) vs Corridor BHNS (violet)</small>
+                </div>
+                <span class="mono-xs" id="chart-cong-now">--%</span>
+              </div>
+              <canvas id="canvas-congestion" height="210"></canvas>
+            </div>
+          </div>
+
+          <div class="sup-bottom-grid">
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <h3>Répartition des 15 intersections par état</h3>
+                  <small>Instantané temps réel de la machine à états</small>
+                </div>
+              </div>
+              <div class="state-bars" id="state-bars"></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="chart-head">
+                <div>
+                  <h3>Endpoint Prometheus <code>GET /metrics</code></h3>
+                  <small>Format texte Prometheus 0.0.4</small>
+                </div>
+                <button class="btn btn-ghost btn-xs" id="btn-refresh-prom">Actualiser</button>
+              </div>
+              <pre class="prom-pre" id="prom-output"># En attente des métriques Prometheus…</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== TAB 4: RABBITMQ EVENTS ==================== -->
+      <section class="tab-view" id="view-events" role="tabpanel">
+        <div class="page-container">
+          <div class="page-header">
+            <div>
+              <h1>Événements RabbitMQ &amp; Système</h1>
+              <p>Flux asynchrone des files durables <code>iot.gps</code>, <code>iot.traffic</code>, <code>corridor.commands</code> et alertes pannes Redis.</p>
+            </div>
+            <div class="header-actions">
+              <button class="btn btn-ghost btn-sm" id="btn-events-pause">⏸ Pause flux</button>
+              <button class="btn btn-ghost btn-sm" id="btn-events-clear">Vider</button>
+            </div>
+          </div>
+
+          <div class="queue-stats">
+            <div class="q-card"><span class="q-dot emerald"></span><code>corridor.commands</code><strong id="q-cnt-cmd">0</strong></div>
+            <div class="q-card"><span class="q-dot sky"></span><code>iot.gps</code><strong id="q-cnt-gps">0</strong></div>
+            <div class="q-card"><span class="q-dot amber"></span><code>iot.traffic</code><strong id="q-cnt-traffic">0</strong></div>
+            <div class="q-card"><span class="q-dot rose"></span><code>system.events</code><strong id="q-cnt-sys">0</strong></div>
+          </div>
+
+          <div class="toolbar">
+            <div class="filter-pills" id="ev-queue-pills">
+              <button class="pill active" data-qfilter="all">Toutes les files</button>
+              <button class="pill" data-qfilter="corridor.commands">corridor.commands</button>
+              <button class="pill" data-qfilter="iot.gps">iot.gps</button>
+              <button class="pill" data-qfilter="iot.traffic">iot.traffic</button>
+              <button class="pill" data-qfilter="system.events">system.events</button>
+            </div>
+            <div class="toolbar-right">
+              <select class="select-input" id="ev-sev-filter" aria-label="Filtrer par sévérité">
+                <option value="all">Toutes sévérités</option>
+                <option value="success">Succès</option>
+                <option value="info">Info</option>
+                <option value="warning">Alerte</option>
+                <option value="error">Erreur / Panne</option>
+              </select>
+              <input type="search" class="search-input" id="ev-search" placeholder="Filtrer par nœud, ambulance, message…">
+            </div>
+          </div>
+
+          <div class="table-card events-table-wrap">
+            <table class="data-table events-table">
+              <thead>
+                <tr>
+                  <th style="width:88px">Heure</th>
+                  <th style="width:155px">File RabbitMQ</th>
+                  <th style="width:140px">Type</th>
+                  <th style="width:170px">Nœud</th>
+                  <th style="width:92px">Unité</th>
+                  <th>Message</th>
+                </tr>
+              </thead>
+              <tbody id="events-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Toast notifications -->
+  <div class="toast-stack" id="toast-stack" aria-live="polite"></div>
+
+  <script src="assets/leaflet/leaflet.js"></script>
+  <script src="assets/traffic_engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

@@ -38,6 +38,7 @@ from models import (
     NodesResponse,
 )
 from state_machine import NodeMachine
+from team_integration import TeamIntegration
 
 logger = logging.getLogger("junction-service.manager")
 
@@ -475,9 +476,10 @@ class JunctionManager:
         broker: Any = None,
         backend_mode: Optional[str] = None,
     ) -> None:
+        team_mode = os.getenv("TEAM_INTEGRATION") == "1"
         self.network_path = self._resolve_network_path(network_path)
         with self.network_path.open("r", encoding="utf-8") as fh:
-            self.network: Dict[str, Any] = json.load(fh)
+            self.network = json.load(fh)
 
         self.raw_nodes: List[Dict[str, Any]] = list(self.network["nodes"])
         self.raw_edges: List[Dict[str, Any]] = list(self.network["edges"])
@@ -502,7 +504,12 @@ class JunctionManager:
             self.state_store = state_store
             self.broker = broker
         else:
-            self.backend_mode, self.state_store, self.broker = build_infra_adapters(backend_mode)
+            self.backend_mode, self.state_store, self.broker = build_infra_adapters(
+                backend_mode or ("docker" if team_mode else None)
+            )
+        self.team_integration = TeamIntegration(self, _build_rabbitmq_url()) if team_mode else None
+        if self.team_integration:
+            self.backend_mode = "integrated"
 
         self.heartbeat_mgr = HeartbeatManager(
             machines=self.machines,
@@ -628,16 +635,18 @@ class JunctionManager:
             await self.state_store.set("metrics:agent_alerts_count", "0", nx=True)
             await self.heartbeat_mgr.publish_once()
 
-        try:
-            await self.broker.connect(retries=3 if not self._injected_infra else 1, delay=0.5)
-        except Exception as exc:
-            logger.warning("Connexion broker différée à la boucle consommateur : %s", exc)
-
         self.heartbeat_mgr.start()
-        self._cmd_task = asyncio.create_task(
-            self.broker.consume(CORRIDOR_COMMANDS_QUEUE, self.handle_corridor_command),
-            name="junction_corridor_consumer",
-        )
+        if self.team_integration:
+            self._cmd_task = asyncio.create_task(self.team_integration.run(), name="team_integration")
+        else:
+            try:
+                await self.broker.connect(retries=3 if not self._injected_infra else 1, delay=0.5)
+            except Exception as exc:
+                logger.warning("Connexion broker différée à la boucle consommateur : %s", exc)
+            self._cmd_task = asyncio.create_task(
+                self.broker.consume(CORRIDOR_COMMANDS_QUEUE, self.handle_corridor_command),
+                name="junction_corridor_consumer",
+            )
 
         # En mode standalone (sans iot-simulator), génère une congestion urbaine réaliste
         if self.backend_mode == "standalone":
@@ -691,7 +700,14 @@ class JunctionManager:
             except Exception:
                 pass
 
-    async def handle_corridor_command(self, payload: Dict[str, Any]) -> Dict[str, Any]:
+    async def broker_ready(self) -> bool:
+        if self.team_integration:
+            return self.team_integration.ready
+        return await self.broker.ping()
+
+    async def handle_corridor_command(
+        self, payload: Dict[str, Any], *, hold_s: Optional[int] = None,
+    ) -> Dict[str, Any]:
         """
         Traite une commande issue de la file RabbitMQ `corridor.commands` (ou du REST `/command`).
         Applique la machine à états et maintient le verrou distribué Redis `mutex:{node_id}`.
@@ -731,7 +747,9 @@ class JunctionManager:
                     except (json.JSONDecodeError, ValueError, TypeError):
                         pass
 
-            result = machine.apply_command(command, ambulance_id=ambulance_id, priority=priority)
+            result = machine.apply_command(
+                command, ambulance_id=ambulance_id, priority=priority, hold_s=hold_s,
+            )
             if not result["accepted"]:
                 return result
 
@@ -746,7 +764,7 @@ class JunctionManager:
                         },
                         ensure_ascii=False,
                     )
-                    await self.state_store.set(f"mutex:{node_id}", lock_payload, ex=MUTEX_TTL_S)
+                    await self.state_store.set(f"mutex:{node_id}", lock_payload, ex=hold_s or MUTEX_TTL_S)
                 elif command == "NORMAL":
                     await self.state_store.delete(f"mutex:{node_id}")
 

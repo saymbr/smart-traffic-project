@@ -127,12 +127,15 @@ class NodeMachine:
         ambulance_id: Optional[str] = None,
         priority: int = 2,
         now: Optional[float] = None,
+        *,
+        hold_s: Optional[float] = None,
     ) -> Dict[str, object]:
         """
         Applique une commande (`GREEN_WAVE`, `FLUSHING`, `NORMAL`) sur la machine à états.
         Retourne un dictionnaire décrivant le résultat (`accepted`, `changed`, `event_type`, `reason`).
         """
         t = time.time() if now is None else now
+        command_expiry_s = COMMAND_EXPIRY_S if hold_s is None else hold_s
         cmd = str(raw_command).strip().upper()
         if cmd not in ("GREEN_WAVE", "FLUSHING", "NORMAL"):
             return {"accepted": False, "changed": False, "reason": f"invalid_command:{cmd}"}
@@ -163,7 +166,7 @@ class NodeMachine:
                 self.agent_alert = True
                 self.owner_ambulance = ambulance_id
                 self.owner_priority = priority
-                self.expires_at = t + COMMAND_EXPIRY_S
+                self.expires_at = t + command_expiry_s
                 triggered_new = (not was_alerted) or (prev_amb != ambulance_id)
                 if triggered_new:
                     self._record(
@@ -233,7 +236,7 @@ class NodeMachine:
             self.owner_ambulance = ambulance_id
             self.owner_priority = priority
             self.agent_alert = False
-            self.expires_at = t + COMMAND_EXPIRY_S
+            self.expires_at = t + command_expiry_s
             if changed:
                 trigger = (
                     "PREEMPT_TAKEOVER"

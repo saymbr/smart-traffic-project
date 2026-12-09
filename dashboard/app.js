@@ -65,7 +65,9 @@
     config: loadConfig(),
     connMode: 'connecting', // 'live' | 'sim' | 'connecting'
     backendModeLabel: 'auto',
-    routingConnected: false,
+    integrationEndpoints: null,
+    routingPoll: 0,
+    coordinatorUnits: [],
     activeTab: 'map',
     currentBasemap: 'dark',
     tileErrorCount: 0,
@@ -576,7 +578,9 @@
     if (st) {
       st.textContent = mode === 'live'
         ? `Connecté à ${state.config.junctionUrl} (${state.backendModeLabel})`
-        : `Mode simulation autonome actif (backend :8001 hors ligne)`;
+        : state.integrationEndpoints
+          ? 'Service de carrefours injoignable'
+          : 'Mode simulation autonome actif (backend :8001 hors ligne)';
     }
   }
 
@@ -600,8 +604,13 @@
       }
 
       mergeBackendSnapshot(data);
+      if (state.integrationEndpoints) refreshUI();
       return true;
     } catch {
+      if (state.integrationEndpoints) {
+        setConnectionStatus('offline', 'HORS LIGNE');
+        return false;
+      }
       if (state.connMode !== 'sim') {
         setConnectionStatus('sim', 'SIMULATION');
       }
@@ -636,6 +645,15 @@
   }
 
   function mergeBackendSnapshot(snap) {
+    if (state.integrationEndpoints && !state.nodes.length) {
+      state.nodes = snap.nodes.map((node) => ({ ...node, spatPhase: node.spat_phase }));
+      state.nodesMap = new Map(state.nodes.map((node) => [node.id, node]));
+      state.edges = snap.edges;
+      state.edgeByKey = new Map(state.edges.map((edge) => [`${edge.from}->${edge.to}`, edge]));
+      buildRoadLayers();
+      buildNodeMarkers();
+      fitAgadirBounds();
+    }
     const crashedChanged = [];
     for (const rn of snap.nodes || []) {
       const existing = state.nodesMap.get(rn.id);
@@ -657,7 +675,7 @@
         const existing = state.edgeByKey.get(key);
         const surgeBoost = state.surgeMode ? getSurgeBonus(re.from, re.to) : 0;
         if (existing) {
-          const baseC = Number(re.congestion || 22);
+          const baseC = Number(re.congestion ?? 22);
           existing.congestion = state.surgeMode
             ? Math.min(95, Math.round((baseC + surgeBoost) * 10) / 10)
             : baseC;
@@ -666,7 +684,7 @@
       }
     }
     state.agentAlertsTotal = Math.max(state.agentAlertsTotal, Number(snap.agent_alerts_count || 0));
-    if (crashedChanged.length) checkRerouteAllAmbulances(crashedChanged[0]);
+    if (!state.integrationEndpoints && crashedChanged.length) checkRerouteAllAmbulances(crashedChanged[0]);
   }
 
   function getSurgeBonus(u, v) {
@@ -716,10 +734,18 @@
         refreshUI();
         return payload.result;
       } catch {
+        if (state.integrationEndpoints) {
+          toast('Commande non transmise au service de carrefours', 'error');
+          return null;
+        }
         if (!silent) toast('Service indisponible — commande appliquée en local', 'warning');
       }
     }
 
+    if (state.integrationEndpoints) {
+      toast('Service de carrefours injoignable', 'error');
+      return null;
+    }
     const res = applyLocalCommand(node, command, ambulanceId, priority);
     const localMs = Math.max(4.2, (performance.now() - t0) + 11 + Math.random() * 14);
     pushCapped(state.preemptLatencies, localMs, 80);
@@ -732,7 +758,26 @@
     return res;
   }
 
+  async function postIntegratedJunction(path, payload) {
+    try {
+      const { resp } = await apiFetch(`${state.config.junctionUrl}${path}`, {
+        method: 'POST',
+        headers: { 'X-API-Key': state.config.apiKey, 'Content-Type': 'application/json' },
+        body: payload === undefined ? undefined : JSON.stringify(payload),
+      });
+      const result = await resp.json();
+      if (!resp.ok) throw new Error(result.detail || `HTTP ${resp.status}`);
+      await Promise.all([pollJunctionNodes(), pollCoordinator()]);
+      toast(result.message, 'success');
+    } catch (error) {
+      toast(`Action indisponible (${error.message})`, 'error');
+    }
+  }
+
   async function executeCrashNode(nodeId) {
+    if (state.integrationEndpoints) {
+      return postIntegratedJunction(`/nodes/${encodeURIComponent(nodeId)}/crash`);
+    }
     const node = state.nodesMap.get(nodeId);
     if (!node) return;
     const t0 = performance.now();
@@ -791,6 +836,9 @@
   }
 
   async function executeRecoverNode(nodeId) {
+    if (state.integrationEndpoints) {
+      return postIntegratedJunction(`/nodes/${encodeURIComponent(nodeId)}/recover`);
+    }
     const node = state.nodesMap.get(nodeId);
     if (!node) return;
 
@@ -830,6 +878,7 @@
   }
 
   async function executeBlackout(zone) {
+    if (state.integrationEndpoints) return postIntegratedJunction('/chaos/blackout', { zone });
     const targets = BLACKOUT_ZONES[zone];
     if (!targets) return;
     const t0 = performance.now();
@@ -886,6 +935,7 @@
   }
 
   async function executeResetAll() {
+    if (state.integrationEndpoints) return postIntegratedJunction('/reset');
     if (state.connMode === 'live') {
       try {
         const { resp } = await apiFetch(
@@ -971,6 +1021,9 @@
   // Gestion des ambulances SAMU & bus BHNS Amalway
   // --------------------------------------------------------------------------
   function dispatchAmbulance(ambId, priority, customOrigin = null, customDest = null) {
+    if (state.integrationEndpoints) {
+      return dispatchCoordinatorRoute(ambId, priority, customOrigin, customDest);
+    }
     const key = priority === 1 ? 'p1' : 'p2';
     const presets = MISSION_PRESETS[key];
     const [o, d] = customOrigin && customDest
@@ -1016,6 +1069,89 @@
     triggerCorridorPreemption(amb);
     renderAmbulanceRoutes();
     refreshUI();
+  }
+
+  async function pollCoordinator(planned = null) {
+    if (!state.nodes.length) return;
+    const poll = ++state.routingPoll;
+    try {
+      const { resp } = await apiFetch(`${state.config.routingUrl}/ambulances`);
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      const ambulances = await resp.json();
+      if (poll !== state.routingPoll) return;
+      state.coordinatorUnits = ambulances;
+      const previous = new Map(state.ambulances.map((unit) => [unit.id, unit]));
+      state.ambulances = ambulances.flatMap(({ ambulance_id: id, position, route }) => {
+        if (!route?.path?.length || !state.nodesMap.has(route.current_carrefour)) return [];
+        const node = state.nodesMap.get(route.current_carrefour);
+        const prior = previous.get(id);
+        const currentIndex = route.path.indexOf(route.current_carrefour);
+        return [{
+          id,
+          priority: route.priority === 'P1' ? 1 : 2,
+          origin: route.path[0],
+          destination: route.destination_id,
+          path: route.path,
+          status: route.status === 'WAITING' ? 'NO_ROUTE' : 'EN_ROUTE',
+          current_index: currentIndex,
+          renderProgress: 0,
+          lat: position?.lat ?? node.lat,
+          lng: position?.lon ?? node.lng,
+          eta_s: planned?.ambulance_id === id && planned.path.join() === route.path.join()
+            ? planned.eta_s
+            : prior?.path.join() === route.path.join() && prior.current_index === currentIndex
+              ? prior.eta_s
+              : null,
+        }];
+      });
+      const ids = new Set(state.ambulances.map((unit) => unit.id));
+      for (const [id, marker] of ambMarkers) {
+        if (!ids.has(id)) {
+          marker.remove();
+          ambMarkers.delete(id);
+        }
+      }
+      renderAmbulanceRoutes();
+      refreshUI();
+      for (const unit of state.ambulances) {
+        ambMarkers.get(unit.id)?.setLatLng([unit.lat, unit.lng]);
+        if (state.followingAmbId === unit.id && state.activeTab === 'map') {
+          map.panTo([unit.lat, unit.lng], { animate: false });
+        }
+      }
+    } catch {
+      // Keep the last coordinator snapshot while the next poll retries.
+    }
+  }
+
+  async function dispatchCoordinatorRoute(ambId, priority, origin, destination) {
+    const telemetry = priority === 1
+      ? state.coordinatorUnits.find((unit) => unit.position?.priority === 'P1')
+      : null;
+    const id = telemetry?.ambulance_id ?? ambId;
+    const target = destination || 'N15_CHU_SOUSS_MASSA';
+    const current = telemetry?.position?.nearest_carrefour;
+    const fallback = priority === 1 ? 'N03_SOUK_EL_HAD' : 'N04_TALBORJT';
+    const start = origin || (current && current !== target ? current : fallback);
+    if (!state.nodesMap.has(start) || !state.nodesMap.has(target)) {
+      toast('Topologie du coordinateur indisponible', 'warning');
+      return;
+    }
+    try {
+      const { resp } = await apiFetch(`${state.config.routingUrl}/route`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ambulance_id: id, priority: `P${priority}`, origin_id: start, destination_id: target,
+        }),
+      }, 5000);
+      const result = await resp.json();
+      if (!resp.ok) throw new Error(typeof result.detail === 'string' ? result.detail : `HTTP ${resp.status}`);
+      await pollCoordinator(result);
+      toast(`Itinéraire calculé pour ${id}`, 'success');
+    } catch (error) {
+      toast(`Itinéraire indisponible (${error.message})`, 'error');
+    }
   }
 
   function rerouteAmbulance(amb, cause, countAsFault = true) {
@@ -1739,6 +1875,7 @@
   // Inspecteur Machine à États (Slide-Out SVG live)
   // --------------------------------------------------------------------------
   function openFsmDrawer(nodeId) {
+    if (!state.nodesMap.has(nodeId)) return;
     state.selectedNodeId = nodeId;
     const stage = $('view-map').querySelector('.map-stage');
     stage.classList.add('drawer-open');
@@ -1970,7 +2107,7 @@
           <div class="amb-prog-track"><div class="amb-prog-fill ${pCls}" style="width:${pct}%"></div></div>
           <div class="amb-meta">
             <span>${esc(nextLbl)}</span>
-            <span>${amb.status === 'EN_ROUTE' ? `ETA ${amb.eta_s}s` : `${pct}%`}</span>
+            <span>${amb.status === 'EN_ROUTE' && amb.eta_s != null ? `ETA ${Math.round(amb.eta_s)}s` : `${pct}%`}</span>
           </div>
         </div>`;
     }).join('');
@@ -2340,8 +2477,8 @@
     });
     $('btn-close-config')?.addEventListener('click', () => pop.classList.add('hidden'));
     $('btn-cfg-reset')?.addEventListener('click', () => {
-      $('cfg-junction-url').value = 'http://localhost:8001';
-      $('cfg-routing-url').value = 'http://localhost:8000';
+      $('cfg-junction-url').value = state.integrationEndpoints?.junction || 'http://localhost:8001';
+      $('cfg-routing-url').value = state.integrationEndpoints?.routing || 'http://localhost:8000';
       $('cfg-api-key').value = DEFAULT_API_KEY;
       $('cfg-send-commands').checked = true;
     });
@@ -2353,7 +2490,11 @@
         relayCommands: $('cfg-send-commands').checked,
       });
       const ok = await pollJunctionNodes();
-      toast(ok ? 'Connecté à junction-service !' : 'Backend injoignable — mode simulation actif', ok ? 'success' : 'info');
+      if (state.integrationEndpoints) await pollCoordinator();
+      const offlineMessage = state.integrationEndpoints
+        ? 'Service de carrefours injoignable'
+        : 'Backend injoignable — mode simulation actif';
+      toast(ok ? 'Connecté à junction-service !' : offlineMessage, ok ? 'success' : 'info');
       pop.classList.add('hidden');
     });
 
@@ -2371,7 +2512,9 @@
     $('btn-zoom-out')?.addEventListener('click', () => map?.zoomOut());
     $('btn-open-inspector')?.addEventListener('click', () => {
       if (stage.classList.contains('drawer-open')) closeFsmDrawer();
-      else openFsmDrawer(state.selectedNodeId || 'N07_AV_HASSAN_II');
+      else openFsmDrawer(state.selectedNodeId || (
+        state.integrationEndpoints ? state.nodes[0]?.id : 'N07_AV_HASSAN_II'
+      ));
     });
     $('btn-close-fsm')?.addEventListener('click', closeFsmDrawer);
 
@@ -2538,18 +2681,39 @@
   async function bootstrap() {
     bindUIEvents();
     initMap();
+    const loadRoadGeometries = fetch('assets/road_geometries.json')
+      .then((resp) => resp.json())
+      .catch(() => null);
+    try {
+      const { resp } = await apiFetch('integration-mode', {}, 1200);
+      if (resp.ok && resp.headers.get('content-type')?.includes('application/json')) {
+        const endpoints = await resp.json();
+        if (endpoints.junction && endpoints.routing) state.integrationEndpoints = endpoints;
+      }
+    } catch { /* Standalone deployment */ }
 
-    // Charge en parallèle les géométries OSM (28 axes) et la topologie de repli (15 nœuds)
-    const [rgRes, netRes] = await Promise.allSettled([
-      fetch('assets/road_geometries.json').then((r) => r.json()),
-      fetch('assets/network_fallback.json').then((r) => r.json()),
-    ]);
+    const roadGeometries = await loadRoadGeometries;
+    if (roadGeometries?.edges) state.roadGeoms = roadGeometries;
 
-    if (rgRes.status === 'fulfilled' && rgRes.value?.edges) {
-      state.roadGeoms = rgRes.value;
+    if (state.integrationEndpoints) {
+      state.config.junctionUrl = state.integrationEndpoints.junction;
+      state.config.routingUrl = state.integrationEndpoints.routing;
+      $('btn-dispatch-p1').textContent = '+ Départ P1';
+      for (const control of document.querySelectorAll('[data-simulation-only]')) {
+        control.classList.add('hidden');
+      }
+      await pollJunctionNodes();
+      await Promise.all([pollCoordinator(), pollJunctionEvents()]);
+      setInterval(pollJunctionNodes, 1100);
+      setInterval(pollCoordinator, 1300);
+      setInterval(pollJunctionEvents, 2000);
+      setInterval(pollPrometheusMetrics, 3200);
+      return;
     }
 
-    const baseNet = netRes.status === 'fulfilled' ? netRes.value : { nodes: [], edges: [] };
+    const baseNet = await fetch('assets/network_fallback.json')
+      .then((resp) => resp.json())
+      .catch(() => ({ nodes: [], edges: [] }));
     const nowSec = Date.now() / 1000;
 
     state.nodes = (baseNet.nodes || []).map((n) => {

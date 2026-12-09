@@ -59,7 +59,7 @@
       </nav>
 
       <div class="topbar-actions">
-        <button class="btn-matchday" id="btn-matchday-top" title="Simuler un pic de trafic Match-Day au Grand Stade Adrar">
+        <button class="btn-matchday" id="btn-matchday-top" data-simulation-only title="Simuler un pic de trafic Match-Day au Grand Stade Adrar">
           <span class="dot-pulse"></span>
           <span id="matchday-top-label">Match-Day</span>
         </button>
@@ -92,7 +92,7 @@
           <span>Clé opérateur <code>X-API-Key</code></span>
           <input type="password" id="cfg-api-key" placeholder="AGADIR-SAMU-2026">
         </label>
-        <label class="checkbox-row">
+        <label class="checkbox-row" data-simulation-only>
           <input type="checkbox" id="cfg-send-commands" checked>
           <span>Relayer les commandes Onde Verte simulées vers FastAPI</span>
         </label>
@@ -171,7 +171,7 @@
             <div class="dock-card">
               <div class="dock-card-head">
                 <span class="dock-title">Unités SAMU</span>
-                <div class="speed-group" aria-label="Vitesse simulation">
+                <div class="speed-group" data-simulation-only aria-label="Vitesse simulation">
                   <button class="speed-btn" id="btn-sim-pause" title="Pause / Lecture">⏸</button>
                   <button class="speed-btn" data-speed="0.5">0.5×</button>
                   <button class="speed-btn active" data-speed="1">1×</button>
@@ -191,7 +191,7 @@
                 <span class="dock-title">Scénarios &amp; Pannes</span>
                 <span class="chip-muted" id="crashed-counter-pill">0 panne</span>
               </div>
-              <button class="btn-surge-wide" id="btn-matchday-dock">
+              <button class="btn-surge-wide" id="btn-matchday-dock" data-simulation-only>
                 <span class="surge-icon">⚡</span>
                 <span class="surge-text">
                   <strong>Simulation Match-Day</strong>

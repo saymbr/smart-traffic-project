@@ -116,7 +116,7 @@ app.add_middleware(
 async def health():
     mgr = get_manager()
     redis_ok = await mgr.state_store.ping()
-    rabbitmq_ok = await mgr.broker.ping()
+    rabbitmq_ok = await mgr.broker_ready()
     online = mgr.failure_mgr.get_online_count()
     total = len(mgr.node_ids)
     raw_alerts = await mgr.state_store.get("metrics:agent_alerts_count") if redis_ok else "0"
@@ -266,7 +266,7 @@ async def reset_junctions(
 async def prometheus_metrics() -> Response:
     mgr = get_manager()
     redis_ok = await mgr.state_store.ping()
-    rabbitmq_ok = await mgr.broker.ping()
+    rabbitmq_ok = await mgr.broker_ready()
     online = mgr.failure_mgr.get_online_count()
     total = len(mgr.node_ids)
     crashed = total - online

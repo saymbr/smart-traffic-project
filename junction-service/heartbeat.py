@@ -66,7 +66,6 @@ class HeartbeatManager:
                 machine.expire_if_needed(now)
                 if not machine.is_crashed:
                     online_ids.append(nid)
-                state_mapping[f"node_state:{nid}"] = self._build_node_state_json(nid, now)
 
         tasks = [
             self.state_store.set(f"heartbeat:{nid}", "ALIVE", ex=HEARTBEAT_TTL_S)
@@ -82,8 +81,15 @@ class HeartbeatManager:
         if tasks:
             await asyncio.gather(*tasks)
 
-        if state_mapping:
-            await self.state_store.mset(state_mapping)
+        # Synchronise `node_state:*` sous state_lock pour éviter d'écraser une transition concurrente
+        async with self.state_lock:
+            snap_now = time.time()
+            state_mapping = {
+                f"node_state:{nid}": self._build_node_state_json(nid, snap_now)
+                for nid in self.node_ids
+            }
+            if state_mapping:
+                await self.state_store.mset(state_mapping)
 
         self.beats_published_total += len(online_ids)
         return len(online_ids)

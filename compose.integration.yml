@@ -8,7 +8,7 @@ x-rabbit-client: &rabbit-client
 x-simulator: &simulator
   image: smart-traffic-team-iot:local
   build:
-    context: ${TEAM_SOURCES:-./.team-sources}/iot-simulator
+    context: ${TEAM_SOURCES:-.}/iot-simulator
     dockerfile_inline: |
       FROM python:3.11-slim
       WORKDIR /app
@@ -49,7 +49,7 @@ services:
 
   routing-coordinator:
     build:
-      context: ${TEAM_SOURCES:-./.team-sources}/routing-coordinator
+      context: ${TEAM_SOURCES:-.}/routing-coordinator
       dockerfile: dockerfile
     ports:
       - "127.0.0.1:${ROUTING_PORT:-8000}:8000"

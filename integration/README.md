@@ -2,7 +2,23 @@
 
 This Compose stack runs the routing coordinator from `main`, the three IoT simulators from `Ayoub_tache`, and the junction service and dashboard from the current checkout. Docker Desktop must be running in Linux container mode.
 
-From the root of the `Bichoua_tache` checkout, use PowerShell to export the teammate services and start the stack:
+From the root of the `Bichoua_tache` checkout, start the entire 3-branch stack in one command with PowerShell:
+
+```powershell
+.\integration\start.ps1
+# Or run the automated smoke test right after startup:
+.\integration\start.ps1 -SmokeTest
+```
+
+This refreshes `.team-sources/` from `origin/main` (`routing-coordinator`) and `origin/Ayoub_tache` (`iot-simulator`), builds all containers, and exposes:
+
+- **GreenWave Dashboard:** http://localhost:8501
+- **RabbitMQ Management UI:** http://localhost:15672 (`integration` / `integration-local`)
+- **Junction Service API:** http://localhost:8001/docs
+- **Routing Coordinator API:** http://localhost:8000/docs
+- **Redis:** `localhost:6379`
+
+You can also export teammate services manually to a custom `TEAM_SOURCES` directory:
 
 ```powershell
 git fetch origin

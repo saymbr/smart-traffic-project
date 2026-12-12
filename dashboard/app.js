@@ -81,6 +81,7 @@
     lastSync: null,
     lastProbeRetryAt: 0,
     lastSentPreempt: new Map(),
+    completingRoutes: new Set(),
     lastTrafficTickMs: 0,
     lastTelemetryTickMs: 0,
     lastHbResetMs: Date.now(),
@@ -569,7 +570,7 @@
     if (appState.lastSentPreempt.get(key) === command) return;
     appState.lastSentPreempt.set(key, command);
 
-    if (appState.mode === 'junction-live' && appState.health.junctionService) {
+    if ((appState.mode === 'junction-live' || appState.mode === 'integration') && appState.health.junctionService) {
       try {
         await fetchJson(
           `${JUNCTION_API}/nodes/${encodeURIComponent(nodeId)}/command`,
@@ -1326,12 +1327,7 @@
           Array.isArray(amb.path) && idx < amb.path.length - 1
             ? sampleEdgeAt(amb.path[idx], amb.path[idx + 1], backendProg)
             : sampleEdgeAt(amb.current_node, amb.current_node, 0);
-        const pos =
-          amb._coordLat != null && amb._coordLng != null
-            ? [amb._coordLat, amb._coordLng]
-            : initSample
-            ? [initSample.lat, initSample.lng]
-            : AGADIR_CENTER;
+        const pos = initSample ? [initSample.lat, initSample.lng] : AGADIR_CENTER;
         const bearing = initSample ? initSample.bearingDeg : 0;
 
         const marker = L.marker(pos, {
@@ -1356,6 +1352,8 @@
           targetProgress: backendProg,
           bearingDeg: bearing,
           iconKey: '',
+          lastPolyUpdateMs: 0,
+          lastPolyIdx: -1,
         };
         ambulanceMarkers.set(id, entry);
       } else {
@@ -1366,13 +1364,12 @@
           entry.currentIndex = idx;
           entry.renderProgress = backendProg;
           entry.dispatchedAt = amb.dispatched_at;
+          entry.lastPolyIdx = -1;
         } else if (idx !== entry.currentIndex) {
           entry.currentIndex = idx;
           entry.renderProgress = Math.min(0.18, backendProg);
         } else if (status === 'YIELDING_MUTEX') {
           entry.renderProgress = Math.min(0.84, Math.max(entry.renderProgress, 0.78));
-        } else if (appState.mode === 'integration') {
-          entry.renderProgress = backendProg;
         }
         entry.targetProgress = backendProg;
         entry.amb = amb;
@@ -1521,7 +1518,7 @@
   }
 
   function stepLocalSimulation(dt, nowMs) {
-    if (appState.mode === 'integration') return;
+    const isInt = appState.mode === 'integration';
     const nowSec = Date.now() / 1000;
     const speed = appState.simPaused ? 0 : appState.simSpeed;
 
@@ -1608,6 +1605,12 @@
           const prev = path[path.length - 2];
           sendCorridorCommand(last, 'NORMAL', amb.ambulance_id, amb.priority);
           if (prev) sendCorridorCommand(prev, 'NORMAL', amb.ambulance_id, amb.priority);
+          if (isInt) {
+            appState.completingRoutes.add(amb.ambulance_id);
+            fetch(`${ROUTING_API}/ambulances/${encodeURIComponent(amb.ambulance_id)}/route`, {
+              method: 'DELETE',
+            }).catch(() => {});
+          }
           recordCompletedMission(amb);
           pushEvent({
             service: 'routing-coordinator',
@@ -1618,6 +1621,7 @@
           });
           showToast(`${amb.ambulance_id} arrivé à ${shortName(last)} (-${amb.time_saved_pct}% temps).`, 'success');
         } else {
+          if (isInt) reportAmbulanceGps(amb);
           triggerLocalCorridorPreemption(amb);
         }
       }
@@ -1711,20 +1715,13 @@
         const status = String(amb.status || 'EN_ROUTE').toUpperCase();
         const isP1 = Number(amb.priority) === 1;
 
-        if (appState.mode !== 'integration') {
-          entry.renderProgress = Math.max(0, Math.min(0.99, Number(amb.hop_progress || 0)));
-          entry.currentIndex = Number(amb.current_index || 0);
-        } else if (!paused && idx < path.length - 1 && status === 'EN_ROUTE' && amb._coordLat == null) {
-          entry.renderProgress = Math.min(0.96, entry.renderProgress + dt / 6.0);
-        }
+        entry.renderProgress = Math.max(0, Math.min(0.99, Number(amb.hop_progress || 0)));
+        entry.currentIndex = Number(amb.current_index || 0);
         amb.renderProgress = entry.renderProgress;
 
         let sample = null;
-        if (appState.mode === 'integration' && amb._coordLat != null && amb._coordLng != null) {
-          const edgeSample = idx < path.length - 1 ? sampleEdgeAt(path[idx], path[idx + 1], entry.renderProgress) : null;
-          sample = { lat: amb._coordLat, lng: amb._coordLng, bearingDeg: edgeSample ? edgeSample.bearingDeg : entry.bearingDeg };
-        } else if (idx < path.length - 1) {
-          sample = sampleEdgeAt(path[idx], path[idx + 1], entry.renderProgress);
+        if (entry.currentIndex < path.length - 1) {
+          sample = sampleEdgeAt(path[entry.currentIndex], path[entry.currentIndex + 1], entry.renderProgress);
         } else {
           const n = appState.nodesMap.get(amb.current_node);
           if (n) sample = { lat: n.lat, lng: n.lng, bearingDeg: entry.bearingDeg };
@@ -1737,8 +1734,13 @@
           entry.marker.setLatLng([sample.lat + latOff, sample.lng + lngOff]);
 
           const rLayer = routeLayers.get(id);
-          if (rLayer && idx < path.length - 1) {
-            rLayer.hop1Wave.setLatLngs(sliceEdgeCoords(path[idx], path[idx + 1], entry.renderProgress, 1.0));
+          const polyDue =
+            entry.lastPolyIdx !== entry.currentIndex ||
+            now - (entry.lastPolyUpdateMs || 0) >= 55;
+          if (rLayer && entry.currentIndex < path.length - 1 && polyDue) {
+            entry.lastPolyUpdateMs = now;
+            entry.lastPolyIdx = entry.currentIndex;
+            rLayer.hop1Wave.setLatLngs(sliceEdgeCoords(path[entry.currentIndex], path[entry.currentIndex + 1], entry.renderProgress, 1.0));
             const rem = buildRemainingPathCoords(amb, entry.renderProgress);
             if (rem.length >= 2) {
               rLayer.casing.setLatLngs(rem);
@@ -2014,7 +2016,7 @@
     }
     document.querySelectorAll('[data-speed]').forEach((btn) => {
       btn.setAttribute('aria-pressed', String(Number(btn.dataset.speed) === appState.simSpeed));
-      btn.disabled = isInt || btn.dataset.busy === 'true';
+      btn.disabled = btn.dataset.busy === 'true';
     });
 
     const target = findNextNodeAhead();
@@ -2033,11 +2035,9 @@
     ]) {
       const button = document.getElementById(id);
       if (button) {
-        const disabledByInt = isInt && id === 'btn-sim-pause';
         button.disabled =
           button.dataset.busy === 'true' ||
           !commandReady ||
-          disabledByInt ||
           (id === 'btn-kill-next-node' && !target);
       }
     }
@@ -2334,10 +2334,12 @@
     }
 
     if (appState.mode === 'integration') {
-      // Compatible with origin/main routing-coordinator POST /route
-      const telemetryP1 =
-        priority === 1 ? appState.coordinatorUnits.find((u) => u.position?.priority === 'P1' && !u.route) : null;
-      const targetId = ambulanceId === 'SAMU-1' && telemetryP1 ? telemetryP1.ambulance_id : ambulanceId;
+      // Dispatch directly with ambulanceId (SAMU-1 / PCIV-2 / etc.) so Ayoub's random AMB001 GPS
+      // does not teleport the active emergency route off-road every 5 seconds.
+      appState.completingRoutes.delete(ambulanceId);
+      for (const k of [...appState.lastSentPreempt.keys()]) {
+        if (k.startsWith(`${ambulanceId}:`)) appState.lastSentPreempt.delete(k);
+      }
       try {
         const res = await fetchJson(
           `${ROUTING_API}/route`,
@@ -2345,7 +2347,7 @@
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
-              ambulance_id: targetId,
+              ambulance_id: ambulanceId,
               priority: `P${priority}`,
               origin_id: origin,
               destination_id: destination,
@@ -2357,7 +2359,7 @@
         recordLatencySample(res.__rttMs || 2.5);
         const dlg = document.getElementById('mission-dialog');
         if (dlg?.open) dlg.close();
-        showToast(`${targetId} engagé : ${shortName(origin)} → ${shortName(destination)}.`, 'success');
+        showToast(`${ambulanceId} engagé : ${shortName(origin)} → ${shortName(destination)}.`, 'success');
         await pollAll();
       } catch (err) {
         if (feedback && document.getElementById('mission-dialog')?.open) {
@@ -2562,6 +2564,41 @@
     return rerouted;
   }
 
+  function reportAmbulanceGps(amb) {
+    if (appState.mode !== 'integration' || !amb?.current_node) return;
+    const node = appState.nodesMap.get(amb.current_node);
+    if (!node || !Number.isFinite(node.lat) || !Number.isFinite(node.lng)) return;
+    fetch(`${JUNCTION_API}/telemetry/gps`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        ambulance_id: amb.ambulance_id,
+        priority: Number(amb.priority) === 1 ? 'P1' : 'P2',
+        lat: node.lat,
+        lon: node.lng,
+        speed_kmh: Number(amb.priority) === 1 ? 65 : 50,
+      }),
+    }).catch(() => {});
+  }
+
+  async function waitForCoordinatorNodeStatus(nodeIds, expectedDown, maxWaitMs = 450) {
+    if (appState.mode !== 'integration' || !nodeIds.length) return;
+    const deadline = performance.now() + maxWaitMs;
+    while (performance.now() < deadline) {
+      try {
+        const health = await fetchJson(`${ROUTING_API}/health`, {}, 800);
+        const downSet = new Set(Array.isArray(health?.down_carrefours) ? health.down_carrefours : []);
+        const matched = expectedDown
+          ? nodeIds.every((nid) => downSet.has(nid))
+          : nodeIds.every((nid) => !downSet.has(nid));
+        if (matched) return;
+      } catch (_) {
+        return;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    }
+  }
+
   async function crashNode(nodeId) {
     if (appState.mode === 'integration' || appState.mode === 'junction-live') {
       try {
@@ -2600,8 +2637,10 @@
       rerouted ? `Panne à ${shortName(nodeId)} · ${rerouted} détour(s) calculé(s).` : `Panne simulée à ${shortName(nodeId)}.`,
       'warning'
     );
-    if (appState.mode !== 'standalone') await pollAll();
-    else {
+    if (appState.mode !== 'standalone') {
+      if (appState.mode === 'integration') await waitForCoordinatorNodeStatus([nodeId], true);
+      await pollAll();
+    } else {
       renderEdges();
       renderNodes();
       updateSidebarAndKpis();
@@ -2641,8 +2680,10 @@
       message: `Contrôleur restauré à ${shortName(nodeId)} — heartbeat Redis actif (TTL 3s)`,
     });
     showToast(`Contrôleur restauré à ${shortName(nodeId)}.`, 'success');
-    if (appState.mode !== 'standalone') await pollAll();
-    else {
+    if (appState.mode !== 'standalone') {
+      if (appState.mode === 'integration') await waitForCoordinatorNodeStatus([nodeId], false);
+      await pollAll();
+    } else {
       renderEdges();
       renderNodes();
       updateSidebarAndKpis();
@@ -2686,8 +2727,10 @@
     });
     rerouteLocalAmbulancesOnCrash(targets[0]);
     showToast(`💥 Blackout secteur « ${zone.toUpperCase()} » injecté (3 nœuds) !`, 'danger');
-    if (appState.mode !== 'standalone') await pollAll();
-    else {
+    if (appState.mode !== 'standalone') {
+      if (appState.mode === 'integration') await waitForCoordinatorNodeStatus(targets, true);
+      await pollAll();
+    } else {
       renderEdges();
       renderNodes();
       updateSidebarAndKpis();
@@ -2725,6 +2768,20 @@
       }
     }
     recomputeIncomingCongestion();
+    if (appState.mode === 'integration') {
+      const seenSegs = new Set();
+      for (const e of appState.edgesList) {
+        if (!hot.has(e.from) || !hot.has(e.to)) continue;
+        const segId = [e.from, e.to].sort().join('--');
+        if (seenSegs.has(segId)) continue;
+        seenSegs.add(segId);
+        fetch(`${ROUTING_API}/traffic`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ segment_id: segId, congestion: appState.surgeMode ? 0.92 : 0.25 }),
+        }).catch(() => {});
+      }
+    }
     pushEvent({
       service: 'iot-simulator',
       type: 'CHAOS_SURGE',
@@ -2756,6 +2813,7 @@
 
   async function resetCluster() {
     if (appState.mode === 'integration' || appState.mode === 'junction-live') {
+      const previouslyCrashed = [...appState.nodesMap.values()].filter((n) => n.isCrashed).map((n) => n.id);
       try {
         await fetchJson(`${JUNCTION_API}/reset`, { method: 'POST', headers: authHeaders() });
       } catch (err) {
@@ -2763,11 +2821,16 @@
         return;
       }
       if (appState.mode === 'integration') {
+        const idsToCancel = new Set([
+          ...appState.ambulances.map((a) => a.ambulance_id),
+          ...appState.coordinatorUnits.filter((u) => u.route).map((u) => u.ambulance_id),
+        ]);
         await Promise.allSettled(
-          appState.ambulances.map((a) =>
-            fetch(`${ROUTING_API}/ambulances/${encodeURIComponent(a.ambulance_id)}/route`, { method: 'DELETE' })
+          [...idsToCancel].map((id) =>
+            fetch(`${ROUTING_API}/ambulances/${encodeURIComponent(id)}/route`, { method: 'DELETE' })
           )
         );
+        if (previouslyCrashed.length) await waitForCoordinatorNodeStatus(previouslyCrashed, false);
       }
     }
 
@@ -2788,6 +2851,7 @@
       node.phaseRemainingS = sp.rem;
     }
     appState.ambulances = [];
+    appState.completingRoutes.clear();
     appState.surgeMode = false;
     appState.chaosLatencyMs = 0;
     appState.lastSentPreempt.clear();
@@ -2823,22 +2887,21 @@
     appState.coordinatorUnits = Array.isArray(rawUnits) ? rawUnits : [];
     const prevById = new Map(appState.ambulances.map((a) => [a.ambulance_id, a]));
     const nextList = [];
+    const reportedActiveIds = new Set();
 
     for (const entry of appState.coordinatorUnits) {
       const id = entry.ambulance_id;
       const route = entry.route;
-      const pos = entry.position;
       if (!route?.path?.length) continue;
+      reportedActiveIds.add(id);
+      if (appState.completingRoutes.has(id)) continue;
 
       const curNode = route.current_carrefour || route.path[0];
-      const idx = Math.max(0, route.path.indexOf(curNode));
+      const serverIdx = Math.max(0, route.path.indexOf(curNode));
       const prior = prevById.get(id);
+      const samePath = Boolean(prior && JSON.stringify(prior.path) === JSON.stringify(route.path));
       let rerouteCount = prior?.reroute_count || 0;
-      if (
-        prior &&
-        prior.destination === route.destination_id &&
-        JSON.stringify(prior.path) !== JSON.stringify(route.path)
-      ) {
+      if (prior && !samePath && prior.destination === route.destination_id) {
         rerouteCount += 1;
         appState.metrics.fault_reroutes_count += 1;
         appState.metrics.last_reroute_ms = Number((appState.metrics.avg_route_calc_ms || 1.2).toFixed(2));
@@ -2851,6 +2914,45 @@
         });
       }
 
+      // Preserve smooth 60fps progress across 900ms polls & seamless downstream reroutes
+      let activeIdx = serverIdx;
+      let activeProg = 0.02;
+      if (samePath) {
+        activeIdx = Math.min(route.path.length - 1, Math.max(serverIdx, Number(prior.current_index || 0)));
+        activeProg = Number(prior.hop_progress || 0);
+      } else if (prior && Array.isArray(prior.path)) {
+        const pIdx = Number(prior.current_index || 0);
+        const pFrom = prior.path[pIdx];
+        const pTo = prior.path[pIdx + 1];
+        let matchedEdge = -1;
+        if (pFrom && pTo) {
+          for (let k = serverIdx; k < route.path.length - 1; k += 1) {
+            if (route.path[k] === pFrom && route.path[k + 1] === pTo) {
+              matchedEdge = k;
+              break;
+            }
+          }
+        }
+        if (matchedEdge >= 0) {
+          activeIdx = matchedEdge;
+          activeProg = Number(prior.hop_progress || 0);
+        } else if (pFrom) {
+          const nodeIdx = route.path.indexOf(pFrom, serverIdx);
+          if (nodeIdx >= serverIdx && nodeIdx < route.path.length - 1) {
+            activeIdx = nodeIdx;
+            activeProg = 0.02;
+          }
+        }
+      }
+      const activeStatus =
+        route.status === 'WAITING'
+          ? 'NO_ROUTE'
+          : route.status === 'ARRIVED'
+          ? 'ARRIVED'
+          : samePath && prior.status === 'YIELDING_MUTEX'
+          ? 'YIELDING_MUTEX'
+          : 'EN_ROUTE';
+
       const priority = route.priority === 'P1' ? 1 : 2;
       const evalM = evaluatePathMetrics(route.path, priority);
       nextList.push({
@@ -2859,24 +2961,26 @@
         origin: route.path[0],
         destination: route.destination_id,
         path: route.path,
-        current_index: idx,
-        current_node: curNode,
-        next_node: route.path[idx + 1] || null,
-        hop_progress: 0,
-        renderProgress: 0,
-        _coordLat: pos?.lat ?? null,
-        _coordLng: pos?.lon ?? null,
-        status: route.status === 'WAITING' ? 'NO_ROUTE' : route.status === 'ARRIVED' ? 'ARRIVED' : 'EN_ROUTE',
+        current_index: activeIdx,
+        current_node: route.path[activeIdx] || curNode,
+        next_node: route.path[activeIdx + 1] || null,
+        hop_progress: activeProg,
+        renderProgress: activeProg,
+        status: activeStatus,
         dispatched_at: prior?.dispatched_at || Date.now(),
         reroute_count: rerouteCount,
         ...evalM,
       });
     }
 
-    // Track completed coordinator missions
+    for (const doneId of [...appState.completingRoutes]) {
+      if (!reportedActiveIds.has(doneId)) appState.completingRoutes.delete(doneId);
+    }
+
+    // Track completed coordinator missions closed externally
     const activeSet = new Set(nextList.map((a) => a.ambulance_id));
     for (const old of prevById.values()) {
-      if (isActiveMission(old) && !activeSet.has(old.ambulance_id)) {
+      if (isActiveMission(old) && !activeSet.has(old.ambulance_id) && !appState.completingRoutes.has(old.ambulance_id)) {
         recordCompletedMission(old);
       }
     }
@@ -2944,7 +3048,14 @@
           for (const raw of nodes.nodes) {
             appState.nodesMap.set(raw.id, normalizeNode(raw, appState.nodesMap.get(raw.id)));
           }
-          appState.edgesList = (nodes.edges || []).map((e) => ({ ...e }));
+          appState.edgesList = (nodes.edges || []).map((e) => {
+            const existing = appState.edgeByKey.get(`${e.from}->${e.to}`);
+            const baseC = Number(e.congestion || 0);
+            const cong = appState.surgeMode
+              ? Math.max(baseC, Number(existing?.congestion || 50))
+              : baseC;
+            return { ...e, congestion: cong, bhns_busy: Boolean(e.bhns_busy) || Boolean(existing?._simBhns) };
+          });
           appState.edgeByKey = new Map(appState.edgesList.map((e) => [`${e.from}->${e.to}`, e]));
           if (graph?.segments) {
             for (const seg of graph.segments) {
@@ -2954,6 +3065,9 @@
               if (e1 && pct > 0) e1.congestion = Math.max(e1.congestion || 0, pct);
               if (e2 && pct > 0) e2.congestion = Math.max(e2.congestion || 0, pct);
             }
+          }
+          if (!appState.bhnsBuses.length && appState.edgesList.length) {
+            seedLocalBuses();
           }
           populateDropdowns();
         }

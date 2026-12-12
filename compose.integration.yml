@@ -8,7 +8,7 @@ x-rabbit-client: &rabbit-client
 x-simulator: &simulator
   image: smart-traffic-team-iot:local
   build:
-    context: ${TEAM_SOURCES:?Set TEAM_SOURCES to the directory holding both teammate services}/iot-simulator
+    context: ${TEAM_SOURCES:-./.team-sources}/iot-simulator
     dockerfile_inline: |
       FROM python:3.11-slim
       WORKDIR /app
@@ -25,6 +25,8 @@ x-simulator: &simulator
 services:
   redis:
     image: redis:7-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 3s
@@ -33,6 +35,9 @@ services:
 
   rabbitmq:
     image: rabbitmq:3.12-management-alpine
+    ports:
+      - "127.0.0.1:${RABBITMQ_PORT:-5672}:5672"
+      - "127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"
     environment:
       RABBITMQ_DEFAULT_USER: integration
       RABBITMQ_DEFAULT_PASS: integration-local
@@ -44,12 +49,15 @@ services:
 
   routing-coordinator:
     build:
-      context: ${TEAM_SOURCES:?Set TEAM_SOURCES to the directory holding both teammate services}/routing-coordinator
+      context: ${TEAM_SOURCES:-./.team-sources}/routing-coordinator
       dockerfile: dockerfile
+    ports:
+      - "127.0.0.1:${ROUTING_PORT:-8000}:8000"
     environment:
       <<: *rabbit-client
       REDIS_HOST: redis
       GRAPH_FILE: /tmp/agadir-routing.json
+      CONGESTION_BLOCK_THRESHOLD: "0.90"
     volumes:
       - ./junction-service/agadir_network.json:/integration/agadir_network.json:ro
       - ./junction-service/agadir_topology.py:/integration/agadir_topology.py:ro
@@ -72,6 +80,8 @@ services:
 
   junction-service:
     build: ./junction-service
+    ports:
+      - "127.0.0.1:${JUNCTION_PORT:-8001}:8001"
     environment:
       <<: *rabbit-client
       REDIS_HOST: redis

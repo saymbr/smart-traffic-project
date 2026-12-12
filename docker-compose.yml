@@ -1,31 +1,72 @@
+# 6 containers: redis, rabbitmq, routing-coordinator (E1), iot-simulator (E2), carrefours (E3), dashboard (E3)
+# First time:  cp .env.example .env
+# Until every folder exists on main, start only what you need, e.g.:
+#   docker compose up --build redis rabbitmq routing-coordinator
+
 services:
   redis:
-    image: redis:7
+    image: redis:7-alpine
     ports: ["6379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks: [traffic-net]
+    restart: unless-stopped
 
   rabbitmq:
-    image: rabbitmq:3-management
-    ports: ["5672:5672", "15672:15672"]
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # management UI (guest / guest)
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    networks: [traffic-net]
+    restart: unless-stopped
 
-  routing-coordinator:
+  routing-coordinator:            # Étudiant 1
     build: ./routing-coordinator
     ports: ["8000:8000"]
     env_file: .env
-    depends_on: [redis, rabbitmq]
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    networks: [traffic-net]
+    restart: unless-stopped
 
-  iot-gps:
-    build: ./iot-gps
+  iot-simulator:                  # Étudiant 2 (GPS, traffic, BHNS simulators)
+    build: ./iot-simulator
     env_file: .env
-    depends_on: [rabbitmq]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [traffic-net]
+    restart: unless-stopped
 
-  carrefours:
+  carrefours:                     # Étudiant 3
     build: ./carrefours
     ports: ["8001:8001"]
     env_file: .env
-    depends_on: [rabbitmq]
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    networks: [traffic-net]
+    restart: unless-stopped
 
-  dashboard:
+  dashboard:                      # Étudiant 3
     build: ./dashboard
     ports: ["8501:8501"]
     env_file: .env
     depends_on: [routing-coordinator]
+    networks: [traffic-net]
+    restart: unless-stopped
+
+networks:
+  traffic-net:
+    driver: bridge

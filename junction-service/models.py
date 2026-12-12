@@ -49,6 +49,16 @@ class CorridorCommandRequest(BaseModel):
     priority: int = Field(default=1, ge=1, le=2)
 
 
+class GpsTelemetryRequest(BaseModel):
+    """Position GPS temps réel transmise au Routing Coordinator sur passage de carrefour."""
+
+    ambulance_id: str = Field(..., min_length=1, max_length=64)
+    priority: str = Field(default="P1", description="P1 | P2")
+    lat: float = Field(..., ge=-90.0, le=90.0)
+    lon: float = Field(..., ge=-180.0, le=180.0)
+    speed_kmh: float = Field(default=60.0, ge=0.0, le=200.0)
+
+
 class StateTransitionRecord(BaseModel):
     """Trace d'une transition de la machine à états (pour l'inspecteur live)."""
 

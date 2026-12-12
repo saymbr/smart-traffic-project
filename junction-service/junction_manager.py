@@ -522,6 +522,7 @@ class JunctionManager:
             heartbeat_mgr=self.heartbeat_mgr,
             state_lock=self.state_lock,
             event_publisher=self._push_event,
+            on_status_change=self._notify_team_status,
         )
 
         self.commands_processed_total: int = 0
@@ -704,6 +705,15 @@ class JunctionManager:
         if self.team_integration:
             return self.team_integration.ready
         return await self.broker.ping()
+
+    async def _notify_team_status(self, node_ids: Optional[List[str]] = None) -> None:
+        if self.team_integration:
+            await self.team_integration.publish_status_now(node_ids)
+
+    async def forward_gps_telemetry(self, payload: Dict[str, Any]) -> bool:
+        if not self.team_integration:
+            return False
+        return await self.team_integration.publish_gps(payload)
 
     async def handle_corridor_command(
         self, payload: Dict[str, Any], *, hold_s: Optional[int] = None,

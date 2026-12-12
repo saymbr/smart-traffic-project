@@ -44,11 +44,82 @@ class TeamIntegration:
             start, end = edge["from"], edge["to"]
             self.segment_edges.setdefault(segment_id(start, end), []).append(f"{start}:{end}")
         self.connection = None
+        self._exchange = None
         self.status_published = False
+        self._status_event = asyncio.Event()
+        self._ewma_congestion = {}
 
     @property
     def ready(self) -> bool:
-        return self.status_published and self.connection.connected.is_set()
+        return self.status_published and self.connection is not None and self.connection.connected.is_set()
+
+    def notify_status_change(self) -> None:
+        self._status_event.set()
+
+    async def publish_status_now(self, node_ids=None) -> bool:
+        """Pousse immédiatement l'état DOWN/OK sur RabbitMQ sans attendre la boucle périodique."""
+        self._status_event.set()
+        exchange = self._exchange
+        if exchange is None or self.connection is None or not self.connection.connected.is_set():
+            return False
+        async with self.manager.state_lock:
+            targets = node_ids if node_ids is not None else list(self.manager.machines.keys())
+            statuses = [
+                {"carrefour_id": nid, "status": "DOWN" if self.manager.machines[nid].is_crashed else "OK"}
+                for nid in targets
+                if nid in self.manager.machines
+            ]
+        try:
+            for status in statuses:
+                await asyncio.wait_for(
+                    exchange.publish(
+                        aio_pika.Message(
+                            json.dumps(status, allow_nan=False).encode(),
+                            content_type="application/json",
+                        ),
+                        routing_key=self.routing_keys["status"],
+                    ),
+                    timeout=1.5,
+                )
+            return True
+        except Exception as exc:
+            logger.warning("Immediate carrefour status publish failed: %s", exc)
+            return False
+
+    async def publish_gps(self, payload: dict) -> bool:
+        """Transmet la position GPS d'une ambulance active au Routing Coordinator."""
+        exchange = self._exchange
+        if exchange is None or self.connection is None or not self.connection.connected.is_set():
+            return False
+        ambulance = payload.get("ambulance_id")
+        if not isinstance(ambulance, str) or not ambulance:
+            raise ValueError("invalid ambulance ID")
+        raw_priority = str(payload.get("priority", "P1")).upper()
+        priority = {"P1": "P1", "P2": "P2", "URGENCE": "P1", "NORMALE": "P2"}.get(raw_priority)
+        if not priority:
+            raise ValueError("invalid priority")
+        message = {
+            "ambulance_id": ambulance,
+            "lat": bounded_number(payload["lat"], -90, 90),
+            "lon": bounded_number(payload["lon"], -180, 180),
+            "speed_kmh": bounded_number(payload.get("speed_kmh", 60.0), 0, math.inf),
+            "priority": priority,
+        }
+        try:
+            await asyncio.wait_for(
+                exchange.publish(
+                    aio_pika.Message(
+                        json.dumps(message, allow_nan=False).encode(),
+                        content_type="application/json",
+                    ),
+                    routing_key=self.routing_keys["gps"],
+                ),
+                timeout=1.5,
+            )
+            return True
+        except Exception as exc:
+            logger.warning("GPS publish failed for %s: %s", ambulance, exc)
+            return False
 
     async def run(self) -> None:
         while True:
@@ -63,6 +134,7 @@ class TeamIntegration:
                     exchange = await channel.declare_exchange(
                         self.exchange_name, aio_pika.ExchangeType.TOPIC, durable=True
                     )
+                    self._exchange = exchange
                     commands = await channel.declare_queue(
                         "junction.coordinator.commands", durable=True
                     )
@@ -100,13 +172,18 @@ class TeamIntegration:
 
                     while True:
                         await connection.ready()
+                        self._status_event.clear()
                         await self.publish_status(publish)
                         self.status_published = True
-                        await asyncio.sleep(2)
+                        try:
+                            await asyncio.wait_for(self._status_event.wait(), timeout=2.0)
+                        except asyncio.TimeoutError:
+                            pass
             except Exception as exc:
                 logger.warning("Team broker unavailable: %s", exc)
             finally:
                 self.status_published = False
+                self._exchange = None
                 self.connection = None
             await asyncio.sleep(2)
 
@@ -133,7 +210,10 @@ class TeamIntegration:
             })
         elif key == "iot.traffic":
             segment = SENSOR_SEGMENTS[payload["sensor_id"]]
-            congestion = bounded_number(payload["congestion_percentage"], 0, 100)
+            raw_cong = bounded_number(payload["congestion_percentage"], 0, 100)
+            prev = self._ewma_congestion.get(segment)
+            congestion = round(raw_cong if prev is None else (0.80 * prev + 0.20 * raw_cong), 1)
+            self._ewma_congestion[segment] = congestion
             await self.manager.state_store.mset({
                 f"congestion:{edge}": str(congestion) for edge in self.segment_edges[segment]
             })

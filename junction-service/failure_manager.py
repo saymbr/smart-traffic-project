@@ -13,7 +13,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import time
-from typing import Awaitable, Callable, Dict, List
+from typing import Awaitable, Callable, Dict, List, Optional
 
 from heartbeat import HeartbeatManager
 from state_machine import NodeMachine
@@ -36,11 +36,13 @@ class FailureManager:
         heartbeat_mgr: HeartbeatManager,
         state_lock: asyncio.Lock,
         event_publisher: Callable[[str, str, str, str], Awaitable[None]],
+        on_status_change: Optional[Callable[[Optional[List[str]]], Awaitable[None]]] = None,
     ) -> None:
         self.machines = machines
         self.heartbeat_mgr = heartbeat_mgr
         self.state_lock = state_lock
         self._push_event = event_publisher
+        self._on_status_change = on_status_change
 
         self.crash_events_total: int = 0
         self.recover_events_total: int = 0
@@ -63,6 +65,9 @@ class FailureManager:
                 self.crash_events_total += 1
             await self.heartbeat_mgr.revoke_node_heartbeat(node_id)
 
+        if self._on_status_change is not None:
+            await self._on_status_change([node_id])
+
         await self._push_event(
             "NODE_CRASH",
             "error",
@@ -83,6 +88,9 @@ class FailureManager:
             if changed:
                 self.recover_events_total += 1
             await self.heartbeat_mgr.restore_node_heartbeat(node_id)
+
+        if self._on_status_change is not None:
+            await self._on_status_change([node_id])
 
         await self._push_event(
             "NODE_RECOVER",
@@ -113,6 +121,9 @@ class FailureManager:
                 await self.heartbeat_mgr.revoke_node_heartbeat(nid)
                 crashed_list.append(nid)
 
+        if self._on_status_change is not None:
+            await self._on_status_change(crashed_list)
+
         names = ", ".join(self.machines[nid].name for nid in crashed_list)
         await self._push_event(
             "SECTOR_BLACKOUT",
@@ -132,4 +143,6 @@ class FailureManager:
                     recovered += 1
                 machine.reset()
         await self.heartbeat_mgr.publish_once()
+        if self._on_status_change is not None:
+            await self._on_status_change(None)
         return recovered

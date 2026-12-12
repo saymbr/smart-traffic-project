@@ -32,6 +32,7 @@ from models import (
     BlackoutRequest,
     BlackoutResponse,
     CorridorCommandRequest,
+    GpsTelemetryRequest,
     HealthResponse,
     NodeActionResponse,
     NodeView,
@@ -246,6 +247,16 @@ async def sector_blackout(
         online_nodes=online,
         message=f"Blackout secteur '{req.zone}' appliqué ({len(crashed_list)} contrôleurs coupés).",
     )
+
+
+@app.post("/telemetry/gps")
+async def publish_ambulance_gps(req: GpsTelemetryRequest) -> Dict[str, Any]:
+    mgr = get_manager()
+    try:
+        published = await mgr.forward_gps_telemetry(req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    return {"published": published, "ambulance_id": req.ambulance_id}
 
 
 @app.post("/reset", response_model=ResetResponse)

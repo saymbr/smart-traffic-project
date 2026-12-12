@@ -10,12 +10,12 @@ Ambulances lose precious time in traffic. This system receives the ambulance's G
 
 | Container | Owner | Role |
 |---|---|---|
-| routing-coordinator | Student 1 | Routing, P1/P2 priorities, commands to intersections |
-| redis | Student 1 | Distributed locks on BHNS segments |
-| rabbitmq | Student 1 | Message bus |
-| iot-simulator | Student 2 | GPS, traffic and BHNS simulation |
-| carrefours | Student 3 | Executes traffic light commands |
-| dashboard | Student 3 | Real-time visualization |
+| routing-coordinator | Amabraa Said | Routing, P1/P2 priorities, commands to intersections |
+| redis | Amabraa Said | Distributed locks on BHNS segments |
+| rabbitmq | Ayoub Chafiki | Message bus |
+| iot-simulator | Ayoub Chafiki | GPS, traffic and BHNS simulation |
+| carrefours | Ayoub Bichou | Executes traffic light commands |
+| dashboard | Ayoub Bichou | Real-time visualization |
 
 Message formats, REST endpoints, failure handling and design decisions are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -75,9 +75,9 @@ ARCHITECTURE.md        contracts and technical decisions
 
 ## Team
 
-- **Student 1**: project lead, routing coordinator and Redis
-- **Student 2**: IoT, GPS, traffic and RabbitMQ
-- **Student 3**: intersections, dashboard and tests
+- **Amabraa Said**: project lead, routing coordinator and Redis
+- **Ayoub Chafiki**: IoT, GPS, traffic and RabbitMQ
+- **Ayoub Bichou**: intersections, dashboard and tests
 
 ## Git workflow
 

@@ -1,0 +1,634 @@
+{
+  "nodes": [
+    {
+      "id": "N01_STADE_ADRAR",
+      "name": "Grand Stade Adrar",
+      "district": "Pôle Sportif Est",
+      "lat": 30.434871,
+      "lng": -9.540715,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "ORIGIN",
+      "surge_zone": true,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N02_DAKHLA",
+      "name": "Carrefour Quartier Dakhla / Univ. Ibn Zohr",
+      "district": "Quartier Dakhla",
+      "lat": 30.414031,
+      "lng": -9.558259,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "ORIGIN",
+      "surge_zone": false,
+      "spat_cycle_s": 22,
+      "spat_offset_s": 5
+    },
+    {
+      "id": "N03_SOUK_EL_HAD",
+      "name": "Porte 6 Souk El Had / Av. Moulay Abdellah",
+      "district": "Souk El Had",
+      "lat": 30.417938,
+      "lng": -9.576095,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "ORIGIN",
+      "surge_zone": true,
+      "spat_cycle_s": 26,
+      "spat_offset_s": 9
+    },
+    {
+      "id": "N04_TALBORJT",
+      "name": "Place Talborjt / Av. Mohammed V",
+      "district": "Talborjt",
+      "lat": 30.427549,
+      "lng": -9.592577,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "ORIGIN",
+      "surge_zone": false,
+      "spat_cycle_s": 20,
+      "spat_offset_s": 3
+    },
+    {
+      "id": "N05_MARINA_CORNICHE",
+      "name": "Boulevard du 20 Août / Corniche",
+      "district": "Secteur Touristique",
+      "lat": 30.421487,
+      "lng": -9.6061,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "ORIGIN",
+      "surge_zone": false,
+      "spat_cycle_s": 22,
+      "spat_offset_s": 12
+    },
+    {
+      "id": "N06_RP_HAY_MOHAMMADI",
+      "name": "Rond-Point Hay Mohammadi",
+      "district": "Hay Mohammadi",
+      "lat": 30.428425,
+      "lng": -9.55624,
+      "node_type": "UNSIGNALIZED_ROUNDABOUT",
+      "role": "JUNCTION",
+      "surge_zone": true,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N07_AV_HASSAN_II",
+      "name": "Carrefour Av. Hassan II / El Kamra",
+      "district": "Centre-Ville",
+      "lat": 30.421278,
+      "lng": -9.583152,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "JUNCTION",
+      "surge_zone": true,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 7
+    },
+    {
+      "id": "N08_RP_SALAM",
+      "name": "Rond-Point Cité Salam / Al Massira",
+      "district": "Cité Salam",
+      "lat": 30.414507,
+      "lng": -9.569322,
+      "node_type": "UNSIGNALIZED_ROUNDABOUT",
+      "role": "JUNCTION",
+      "surge_zone": true,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N09_AV_DES_FAR",
+      "name": "Carrefour Av. des FAR / Bd Hassan I",
+      "district": "Nouveau Talborjt",
+      "lat": 30.432147,
+      "lng": -9.572709,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "JUNCTION",
+      "surge_zone": false,
+      "spat_cycle_s": 22,
+      "spat_offset_s": 15
+    },
+    {
+      "id": "N10_RP_JET_SAKAN",
+      "name": "Rond-Point Jet Sakan / Barreau Est-Ouest",
+      "district": "Jet Sakan",
+      "lat": 30.413584,
+      "lng": -9.544796,
+      "node_type": "UNSIGNALIZED_ROUNDABOUT",
+      "role": "JUNCTION",
+      "surge_zone": true,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N11_AMALWAY_CENTRE",
+      "name": "Station BHNS Amalway / Av. Gén. Kettani",
+      "district": "Axe Amalway Centre",
+      "lat": 30.415601,
+      "lng": -9.598918,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "JUNCTION",
+      "surge_zone": false,
+      "spat_cycle_s": 20,
+      "spat_offset_s": 10
+    },
+    {
+      "id": "N12_RP_ABDERRAHIM_BOUABID",
+      "name": "Rond-Point Bd Abderrahim Bouabid",
+      "district": "Amsernat",
+      "lat": 30.421409,
+      "lng": -9.559002,
+      "node_type": "UNSIGNALIZED_ROUNDABOUT",
+      "role": "JUNCTION",
+      "surge_zone": false,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N13_RP_AL_HOUDA",
+      "name": "Rond-Point Cité Al Houda / RN1",
+      "district": "Al Houda",
+      "lat": 30.409968,
+      "lng": -9.548399,
+      "node_type": "UNSIGNALIZED_ROUNDABOUT",
+      "role": "JUNCTION",
+      "surge_zone": false,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 0
+    },
+    {
+      "id": "N14_HOPITAL_HASSAN_II",
+      "name": "Hôpital Régional Hassan II",
+      "district": "Route de Marrakech",
+      "lat": 30.438462,
+      "lng": -9.590029,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "HOSPITAL",
+      "surge_zone": false,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 4
+    },
+    {
+      "id": "N15_CHU_SOUSS_MASSA",
+      "name": "CHU Souss-Massa (CHU Mohammed VI)",
+      "district": "Pôle Santé / Tilila",
+      "lat": 30.407111,
+      "lng": -9.536205,
+      "node_type": "SIGNALIZED_LIGHT",
+      "role": "HOSPITAL",
+      "surge_zone": false,
+      "spat_cycle_s": 24,
+      "spat_offset_s": 11
+    }
+  ],
+  "edges": [
+    {
+      "from": "N01_STADE_ADRAR",
+      "to": "N06_RP_HAY_MOHAMMADI",
+      "street_name": "Rocade Nord Stade Adrar",
+      "distance_m": 2931,
+      "base_time_s": 88,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N06_RP_HAY_MOHAMMADI",
+      "to": "N01_STADE_ADRAR",
+      "street_name": "Rocade Nord Stade Adrar",
+      "distance_m": 2931,
+      "base_time_s": 88,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N01_STADE_ADRAR",
+      "to": "N10_RP_JET_SAKAN",
+      "street_name": "Avenue du Grand Stade Adrar",
+      "distance_m": 3257,
+      "base_time_s": 54,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N10_RP_JET_SAKAN",
+      "to": "N01_STADE_ADRAR",
+      "street_name": "Avenue du Grand Stade Adrar",
+      "distance_m": 3257,
+      "base_time_s": 54,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N01_STADE_ADRAR",
+      "to": "N15_CHU_SOUSS_MASSA",
+      "street_name": "Rocade Est Stade — CHU Souss-Massa",
+      "distance_m": 4358,
+      "base_time_s": 112,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N15_CHU_SOUSS_MASSA",
+      "to": "N01_STADE_ADRAR",
+      "street_name": "Rocade Est Stade — CHU Souss-Massa",
+      "distance_m": 4358,
+      "base_time_s": 112,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N06_RP_HAY_MOHAMMADI",
+      "to": "N14_HOPITAL_HASSAN_II",
+      "street_name": "Av. Al Mouqaouama / Route de Marrakech",
+      "distance_m": 4023,
+      "base_time_s": 148,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N14_HOPITAL_HASSAN_II",
+      "to": "N06_RP_HAY_MOHAMMADI",
+      "street_name": "Av. Al Mouqaouama / Route de Marrakech",
+      "distance_m": 4023,
+      "base_time_s": 148,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N06_RP_HAY_MOHAMMADI",
+      "to": "N09_AV_DES_FAR",
+      "street_name": "Barreau Est-Ouest Nord",
+      "distance_m": 2168,
+      "base_time_s": 96,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N09_AV_DES_FAR",
+      "to": "N06_RP_HAY_MOHAMMADI",
+      "street_name": "Barreau Est-Ouest Nord",
+      "distance_m": 2168,
+      "base_time_s": 96,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N06_RP_HAY_MOHAMMADI",
+      "to": "N12_RP_ABDERRAHIM_BOUABID",
+      "street_name": "Bd Hay Mohammadi",
+      "distance_m": 843,
+      "base_time_s": 85,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N12_RP_ABDERRAHIM_BOUABID",
+      "to": "N06_RP_HAY_MOHAMMADI",
+      "street_name": "Bd Hay Mohammadi",
+      "distance_m": 843,
+      "base_time_s": 85,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N06_RP_HAY_MOHAMMADI",
+      "to": "N10_RP_JET_SAKAN",
+      "street_name": "Rocade Intérieure Est",
+      "distance_m": 2129,
+      "base_time_s": 92,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N10_RP_JET_SAKAN",
+      "to": "N06_RP_HAY_MOHAMMADI",
+      "street_name": "Rocade Intérieure Est",
+      "distance_m": 2129,
+      "base_time_s": 92,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N10_RP_JET_SAKAN",
+      "to": "N02_DAKHLA",
+      "street_name": "Avenue Al Farabi / Dakhla",
+      "distance_m": 1745,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N02_DAKHLA",
+      "to": "N10_RP_JET_SAKAN",
+      "street_name": "Avenue Al Farabi / Dakhla",
+      "distance_m": 1745,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N10_RP_JET_SAKAN",
+      "to": "N15_CHU_SOUSS_MASSA",
+      "street_name": "Avenue Faculté de Médecine / CHU",
+      "distance_m": 1099,
+      "base_time_s": 72,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N15_CHU_SOUSS_MASSA",
+      "to": "N10_RP_JET_SAKAN",
+      "street_name": "Avenue Faculté de Médecine / CHU",
+      "distance_m": 1099,
+      "base_time_s": 72,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N02_DAKHLA",
+      "to": "N12_RP_ABDERRAHIM_BOUABID",
+      "street_name": "Bd Abderrahim Bouabid (BHNS)",
+      "distance_m": 981,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N12_RP_ABDERRAHIM_BOUABID",
+      "to": "N02_DAKHLA",
+      "street_name": "Bd Abderrahim Bouabid (BHNS)",
+      "distance_m": 981,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N02_DAKHLA",
+      "to": "N08_RP_SALAM",
+      "street_name": "Av. Cité Salam / Univ. Ibn Zohr (BHNS)",
+      "distance_m": 1375,
+      "base_time_s": 80,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N08_RP_SALAM",
+      "to": "N02_DAKHLA",
+      "street_name": "Av. Cité Salam / Univ. Ibn Zohr (BHNS)",
+      "distance_m": 1375,
+      "base_time_s": 80,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N02_DAKHLA",
+      "to": "N13_RP_AL_HOUDA",
+      "street_name": "Couloir BHNS Amalway Dakhla — Al Houda",
+      "distance_m": 1302,
+      "base_time_s": 66,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N13_RP_AL_HOUDA",
+      "to": "N02_DAKHLA",
+      "street_name": "Couloir BHNS Amalway Dakhla — Al Houda",
+      "distance_m": 1302,
+      "base_time_s": 66,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N13_RP_AL_HOUDA",
+      "to": "N15_CHU_SOUSS_MASSA",
+      "street_name": "Voie Express BHNS Al Houda — CHU",
+      "distance_m": 1618,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N15_CHU_SOUSS_MASSA",
+      "to": "N13_RP_AL_HOUDA",
+      "street_name": "Voie Express BHNS Al Houda — CHU",
+      "distance_m": 1618,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N08_RP_SALAM",
+      "to": "N13_RP_AL_HOUDA",
+      "street_name": "Boulevard Al Houda / RN1",
+      "distance_m": 2525,
+      "base_time_s": 112,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N13_RP_AL_HOUDA",
+      "to": "N08_RP_SALAM",
+      "street_name": "Boulevard Al Houda / RN1",
+      "distance_m": 2525,
+      "base_time_s": 112,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N08_RP_SALAM",
+      "to": "N03_SOUK_EL_HAD",
+      "street_name": "Avenue Al Massira / Souk El Had (BHNS)",
+      "distance_m": 757,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N03_SOUK_EL_HAD",
+      "to": "N08_RP_SALAM",
+      "street_name": "Avenue Al Massira / Souk El Had (BHNS)",
+      "distance_m": 757,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N08_RP_SALAM",
+      "to": "N12_RP_ABDERRAHIM_BOUABID",
+      "street_name": "Avenue des Orangers",
+      "distance_m": 1253,
+      "base_time_s": 68,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N12_RP_ABDERRAHIM_BOUABID",
+      "to": "N08_RP_SALAM",
+      "street_name": "Avenue des Orangers",
+      "distance_m": 1253,
+      "base_time_s": 68,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N12_RP_ABDERRAHIM_BOUABID",
+      "to": "N09_AV_DES_FAR",
+      "street_name": "Avenue Moulay Abdellah Est (BHNS)",
+      "distance_m": 2063,
+      "base_time_s": 62,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N09_AV_DES_FAR",
+      "to": "N12_RP_ABDERRAHIM_BOUABID",
+      "street_name": "Avenue Moulay Abdellah Est (BHNS)",
+      "distance_m": 2063,
+      "base_time_s": 62,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N12_RP_ABDERRAHIM_BOUABID",
+      "to": "N07_AV_HASSAN_II",
+      "street_name": "Barreau Est-Ouest Centre",
+      "distance_m": 2759,
+      "base_time_s": 94,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N07_AV_HASSAN_II",
+      "to": "N12_RP_ABDERRAHIM_BOUABID",
+      "street_name": "Barreau Est-Ouest Centre",
+      "distance_m": 2759,
+      "base_time_s": 94,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N03_SOUK_EL_HAD",
+      "to": "N07_AV_HASSAN_II",
+      "street_name": "Av. Président Kennedy / El Kamra",
+      "distance_m": 782,
+      "base_time_s": 56,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N07_AV_HASSAN_II",
+      "to": "N03_SOUK_EL_HAD",
+      "street_name": "Av. Président Kennedy / El Kamra",
+      "distance_m": 782,
+      "base_time_s": 56,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N03_SOUK_EL_HAD",
+      "to": "N11_AMALWAY_CENTRE",
+      "street_name": "Av. El Moukawama Ouest (BHNS Amalway)",
+      "distance_m": 2630,
+      "base_time_s": 92,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N11_AMALWAY_CENTRE",
+      "to": "N03_SOUK_EL_HAD",
+      "street_name": "Av. El Moukawama Ouest (BHNS Amalway)",
+      "distance_m": 2630,
+      "base_time_s": 92,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N11_AMALWAY_CENTRE",
+      "to": "N07_AV_HASSAN_II",
+      "street_name": "Av. Hassan II Centre (BHNS Amalway)",
+      "distance_m": 2890,
+      "base_time_s": 52,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N07_AV_HASSAN_II",
+      "to": "N11_AMALWAY_CENTRE",
+      "street_name": "Av. Hassan II Centre (BHNS Amalway)",
+      "distance_m": 2890,
+      "base_time_s": 52,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N11_AMALWAY_CENTRE",
+      "to": "N04_TALBORJT",
+      "street_name": "Av. Mohammed V Talborjt (BHNS Amalway)",
+      "distance_m": 2545,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N04_TALBORJT",
+      "to": "N11_AMALWAY_CENTRE",
+      "street_name": "Av. Mohammed V Talborjt (BHNS Amalway)",
+      "distance_m": 2545,
+      "base_time_s": 68,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N11_AMALWAY_CENTRE",
+      "to": "N05_MARINA_CORNICHE",
+      "street_name": "Av. Général Kettani / Corniche (BHNS)",
+      "distance_m": 989,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N05_MARINA_CORNICHE",
+      "to": "N11_AMALWAY_CENTRE",
+      "street_name": "Av. Général Kettani / Corniche (BHNS)",
+      "distance_m": 989,
+      "base_time_s": 74,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N05_MARINA_CORNICHE",
+      "to": "N04_TALBORJT",
+      "street_name": "Boulevard Mohammed V Ouest",
+      "distance_m": 1716,
+      "base_time_s": 62,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N04_TALBORJT",
+      "to": "N05_MARINA_CORNICHE",
+      "street_name": "Boulevard Mohammed V Ouest",
+      "distance_m": 1716,
+      "base_time_s": 62,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N04_TALBORJT",
+      "to": "N07_AV_HASSAN_II",
+      "street_name": "Av. Prince Moulay Abdellah Nord",
+      "distance_m": 1195,
+      "base_time_s": 65,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N07_AV_HASSAN_II",
+      "to": "N04_TALBORJT",
+      "street_name": "Av. Prince Moulay Abdellah Nord",
+      "distance_m": 1195,
+      "base_time_s": 65,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N04_TALBORJT",
+      "to": "N14_HOPITAL_HASSAN_II",
+      "street_name": "Av. du 29 Février / Hôpital (BHNS)",
+      "distance_m": 1787,
+      "base_time_s": 88,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N14_HOPITAL_HASSAN_II",
+      "to": "N04_TALBORJT",
+      "street_name": "Av. du 29 Février / Hôpital (BHNS)",
+      "distance_m": 1787,
+      "base_time_s": 88,
+      "is_bhns_corridor": true
+    },
+    {
+      "from": "N07_AV_HASSAN_II",
+      "to": "N09_AV_DES_FAR",
+      "street_name": "Avenue des FAR Central",
+      "distance_m": 3449,
+      "base_time_s": 66,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N09_AV_DES_FAR",
+      "to": "N07_AV_HASSAN_II",
+      "street_name": "Avenue des FAR Central",
+      "distance_m": 3449,
+      "base_time_s": 66,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N09_AV_DES_FAR",
+      "to": "N14_HOPITAL_HASSAN_II",
+      "street_name": "Av. Hassan II Nord / Route de Marrakech",
+      "distance_m": 1843,
+      "base_time_s": 76,
+      "is_bhns_corridor": false
+    },
+    {
+      "from": "N14_HOPITAL_HASSAN_II",
+      "to": "N09_AV_DES_FAR",
+      "street_name": "Av. Hassan II Nord / Route de Marrakech",
+      "distance_m": 1843,
+      "base_time_s": 76,
+      "is_bhns_corridor": false
+    }
+  ]
+}

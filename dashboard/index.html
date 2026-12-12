@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#112c2b">
+  <title>GreenWave · Régulation SAMU d’Agadir</title>
+  <link rel="icon" href="assets/greenwave.svg" type="image/svg+xml">
+  <link rel="preload" href="assets/dm-sans/dm-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="assets/leaflet/leaflet.css">
+  <link rel="stylesheet" href="style.css?v=3.2">
+  <script src="assets/leaflet/leaflet.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#view-map">Aller à la carte opérationnelle</a>
+  <header class="masthead">
+    <div class="mast-inner">
+      <div class="wordmark"><img src="assets/greenwave.svg" width="39" height="39" alt=""><span>GreenWave<small>Régulation SAMU</small></span></div>
+      <nav class="workspace-nav" aria-label="Espaces de travail">
+        <button id="tab-btn-map" data-tab="map" class="active" aria-current="page"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map"></use></svg><span>Carte</span></button>
+        <button id="tab-btn-supervision" data-tab="supervision"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#activity"></use></svg><span>Supervision</span></button>
+        <button id="tab-btn-analytics" data-tab="analytics"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#chart-no-axes-column-increasing"></use></svg><span>Analytique</span></button>
+      </nav>
+      <div class="mast-tools">
+        <span class="mast-place"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map-pin"></use></svg> Agadir, Maroc</span>
+        <details class="system-menu menu">
+          <summary class="icon-btn" aria-label="État des services et accès opérateur" title="Services et accès opérateur"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#settings-2"></use></svg></summary>
+          <div class="menu-panel system-panel">
+            <strong>Services distribués</strong>
+            <div id="pill-junction-service" class="service-line"><span>Carrefours</span><span class="service-state">En attente</span></div>
+            <div id="pill-routing-coordinator" class="service-line"><span>Routage</span><span class="service-state">En attente</span></div>
+            <div id="pill-iot-simulator" class="service-line"><span>Simulateur IoT</span><span class="service-state">En attente</span></div>
+            <div id="pill-rabbitmq" class="service-line"><span>Messagerie</span><span class="service-state">En attente</span></div>
+            <div id="pill-redis" class="service-line"><span>Stockage partagé</span><span class="service-state">En attente</span></div>
+            <button type="button" id="btn-auth-toggle" class="secondary-btn" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#shield-check"></use></svg><span id="auth-label">Clé opérateur active</span></button>
+            <div class="service-links"><a id="link-menu-metrics" href="/api/junction/metrics" target="_blank" rel="noopener">Métriques</a><a href="http://localhost:15672" target="_blank" rel="noopener">RabbitMQ</a></div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </header>
+  <main id="view-map" class="workspace" tabindex="-1">
+    <div class="page-intro">
+      <div><div class="location-kicker"><span class="kicker-line"></span>Agadir · Souss-Massa</div>
+        <h1>Carte opérationnelle</h1>
+        <p>Coordination des secours et suivi de l’onde verte en temps réel.</p>
+      </div>
+      <button class="primary-btn" id="btn-new-mission" type="button" aria-label="Nouvelle mission"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#plus"></use></svg><span class="full-action">Nouvelle mission</span><span class="short-action">Mission</span></button>
+    </div>
+    <section class="metric-strip" aria-label="Indicateurs du réseau">
+      <article class="metric"><div class="metric-icon tone-mint"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#network"></use></svg></div><div><h2>Nœuds en ligne</h2><div class="metric-value"><b id="kpi-nodes-online">—</b><small id="kpi-nodes-total"></small></div><p><span id="kpi-nodes-sub">En attente des contrôleurs</span></p></div></article>
+      <article class="metric"><div class="metric-icon tone-blue"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#ambulance"></use></svg></div><div><h2>Missions en cours</h2><div class="metric-value"><b id="kpi-missions">—</b></div><p>SAMU et Protection civile</p></div></article>
+      <article class="metric"><div class="metric-icon tone-violet"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#timer"></use></svg></div><div><h2>Calcul d’itinéraire</h2><div class="metric-value"><b id="kpi-latency">—</b><small>ms</small></div><p><span id="kpi-chaos-sub">Moyenne Dijkstra</span></p></div></article>
+      <article class="metric"><div class="metric-icon tone-amber"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#git-merge"></use></svg></div><div><h2>Détours sur panne</h2><div class="metric-value"><b id="kpi-reroutes">—</b></div><p id="reroute-detail">Itinéraires recalculés</p></div></article>
+    </section>
+    <div class="operations-grid">
+      <section class="surface map-card" id="map-card" aria-labelledby="map-title">
+        <header class="card-heading"><h2 id="map-title"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map"></use></svg>Réseau d’Agadir</h2>
+          <div class="heading-tools"><span class="connection-tag" id="connection-tag" role="status">Connexion…</span>
+          <button type="button" class="icon-btn expand-btn" id="btn-expand-map" title="Agrandir la carte" aria-label="Agrandir la carte" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#expand"></use></svg></button></div>
+        </header>
+        <div class="map-stage">
+          <div id="map" aria-label="Carte interactive du réseau simulé d’Agadir"></div>
+          <details class="map-menu menu">
+            <summary class="map-control"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#layers"></use></svg>Calques <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#chevron-down"></use></svg></summary>
+            <div class="menu-panel layer-panel">
+              <strong>Fond cartographique</strong>
+              <button id="btn-layer-voyager" class="layer-option active" aria-pressed="true">Plan Clair HD</button>
+              <button id="btn-layer-dark" class="layer-option" aria-pressed="false">Tactique Sombre</button>
+              <button id="btn-layer-osm" class="layer-option" aria-pressed="false">OpenStreetMap</button>
+              <button id="btn-layer-sat" class="layer-option" aria-pressed="false">Satellite + Rues</button>
+              <button id="btn-toggle-traffic" class="traffic-choice" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#car-front"></use></svg>Trafic civil (2×2)<span class="switch"></span></button>
+              <button id="btn-toggle-labels" class="traffic-choice sub-choice" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#map-pin"></use></svg>Noms carrefours<span class="switch"></span></button>
+            </div>
+          </details>
+          <div class="map-live-chips" aria-label="État instantané du réseau">
+            <span class="map-chip" id="chip-city-traffic" title="Congestion moyenne IoT sur les 28 axes">Trafic · <b id="chip-cong-val">—</b></span>
+            <span class="map-chip wave-chip hidden" id="chip-preempt-count">Onde verte · <b id="chip-preempt-val">0 feu</b></span>
+            <button type="button" class="map-chip follow-chip hidden" id="btn-stop-follow" title="Arrêter le suivi caméra">🎯 Suivi <b id="follow-target-label">SAMU-1</b> ×</button>
+          </div>
+          <div class="map-nav" aria-label="Navigation sur la carte">
+            <button id="btn-recenter-map" class="map-icon" title="Recentrer sur le réseau" aria-label="Recentrer sur le réseau"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#locate-fixed"></use></svg></button>
+            <div><button id="btn-zoom-in" class="map-icon" title="Zoom avant" aria-label="Zoom avant"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#plus"></use></svg></button>
+            <button id="btn-zoom-out" class="map-icon" title="Zoom arrière" aria-label="Zoom arrière"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#minus"></use></svg></button></div>
+          </div>
+          <div class="map-notices">
+            <div id="connection-banner" class="map-notice hidden"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#wifi-off"></use></svg><span id="connection-banner-text"></span></div>
+            <div id="surge-map-banner" class="map-notice surge-notice hidden"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#activity"></use></svg>Affluence match et souk</div>
+            <div id="roi-hud-banner" class="map-notice roi-notice hidden"><strong id="roi-amb-label"></strong><span>Trajet estimé <b id="roi-greenwave"></b></span><span>Sans priorité <b id="roi-baseline"></b></span><em id="roi-saved-pill"></em></div>
+          </div>
+        </div>
+        <div class="map-legend" aria-label="Légende de la carte"><span><i class="key-signal"></i>Feu</span><span><i class="key-roundabout"></i>Rond-point</span><span><i class="key-hospital">+</i>Hôpital</span><span><i class="key-wave"></i>Onde verte</span><span><i class="key-bhns"></i>BHNS</span><span id="previous-route-key" hidden><i class="key-previous"></i>Avant panne</span>
+          <details class="menu legend-menu"><summary aria-label="Lire la légende détaillée" title="Légende détaillée">Détails <svg class="icon" aria-hidden="true"><use href="assets/icons.svg#circle-help"></use></svg></summary><div class="menu-panel">
+            <strong>Lire la carte</strong><p><b>Trafic des tronçons</b> · Vert sous 35 %, orange de 35 à 65 %, rouge au-delà.</p>
+            <p><b>Feux</b> · Le point central indique la phase. Un halo orange annonce le pré-vidage, un halo vert indique une onde verte.</p>
+            <p><b>Ronds-points</b> · Le radar mesure l’affluence. Un contour orange signale une demande d’agent.</p>
+            <p><b>Tracés</b> · Vert vif pour le SAMU P1, orange pointillé pour P2. Une croix rouge indique un contrôleur en panne.</p>
+          </div></details></div>
+        <div class="playback"><div class="playback-title"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#radio"></use></svg><span>Simulation</span></div><button disabled class="playback-button" id="btn-sim-pause" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#pause"></use></svg><span>Pause</span></button>
+          <div class="speed-control" aria-label="Vitesse de simulation"><button data-speed="0.5" aria-pressed="false">0,5×</button><button data-speed="1" aria-pressed="true">1×</button><button data-speed="2" aria-pressed="false">2×</button></div>
+          <div class="sync-readout" title="Dernière synchronisation complète, heure d’Agadir"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#clock-3"></use></svg><span>Synchro</span> <time id="last-sync-time">—</time></div>
+        </div>
+      </section>
+      <aside class="sidepanels" aria-label="Poste de régulation">
+        <section class="surface scenario-card"><header class="card-heading"><h2><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#waypoints"></use></svg>Scénarios de simulation</h2></header>
+          <div class="scenario-list">
+           <button disabled type="button" id="btn-scenario-surge" class="scenario" aria-pressed="false"><span class="row-icon tone-amber"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#activity"></use></svg></span><span class="row-copy"><strong>Pic d’affluence</strong><small>Stade Adrar et Souk El Had</small></span><span class="row-action"><span class="switch" id="surge-status-pill"></span></span></button>
+           <button disabled type="button" id="btn-scenario-conflict" class="scenario"><span class="row-icon tone-violet"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#git-merge"></use></svg></span><span class="row-copy"><strong>Conflit de priorité</strong><small>Arbitrage entre unités P1 et P2</small></span><span class="row-action"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#play"></use></svg></span></button>
+           <button disabled type="button" id="btn-kill-next-node" class="scenario"><span class="row-icon tone-red"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#unplug"></use></svg></span><span class="row-copy"><strong>Panne de carrefour</strong><small><span id="kill-next-target-hint">Nécessite une mission en cours</span></small></span><span class="row-action"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#play"></use></svg></span></button>
+           <button disabled type="button" id="btn-scenario-stress" class="scenario"><span class="row-icon tone-blue"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#siren"></use></svg></span><span class="row-copy"><strong>Urgences simultanées</strong><small>Engager quatre unités</small></span><span class="row-action"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#play"></use></svg></span></button>
+          </div>
+          <button disabled type="button" id="btn-reset-cluster" class="reset-link"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#rotate-ccw"></use></svg>Réinitialiser la simulation</button>
+        </section>
+        <section class="surface fleet-card"><header class="card-heading"><h2><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#ambulance"></use></svg>Unités d’intervention</h2><span id="active-missions-count" class="count-pill">—</span></header>
+          <div id="missions-list"><p class="empty-state">En attente des unités…</p></div>
+        </section>
+      </aside>
+    </div>
+    <section class="surface journal" aria-labelledby="journal-title">
+      <header class="card-heading"><div class="journal-title"><h2 id="journal-title"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#scroll-text"></use></svg>Journal du réseau</h2><span class="message-count" id="kpi-messages-count"></span></div>
+        <div class="event-filters" aria-label="Filtrer les événements"><button type="button" class="evt-filter-btn active" data-filter="all" aria-pressed="true">Tous</button><button type="button" class="evt-filter-btn" data-filter="fault" aria-pressed="false">Pannes</button><button type="button" class="evt-filter-btn" data-filter="green" aria-pressed="false">Onde verte</button><button type="button" class="evt-filter-btn" data-filter="mutex" aria-pressed="false">Priorités et BHNS</button></div>
+      </header>
+      <div class="event-feed" id="event-bus-list"><p class="empty-state">En attente des événements…</p></div>
+    </section>
+  </main>
+  <dialog id="mission-dialog" aria-labelledby="mission-title">
+    <header class="dialog-heading"><div><div class="location-kicker">Régulation SAMU · Agadir</div><h2 id="mission-title">Nouvelle mission</h2></div><button type="button" class="icon-btn" data-close-dialog aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#x"></use></svg></button></header>
+    <div class="dialog-tabs" aria-label="Mode de dispatch"><button type="button" id="mode-manual" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#route"></use></svg>Manuel</button><button type="button" id="mode-call" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#mic"></use></svg>Triage d’appel</button></div>
+    <div id="manual-dispatch"><div class="dialog-label">Unité à engager</div><div class="unit-selector"><button type="button" id="manual-tab-p1" aria-pressed="true"><strong>SAMU-1</strong><small>P1 · Critique</small></button><button type="button" id="manual-tab-p2" aria-pressed="false"><strong>PCIV-2</strong><small>P2 · Urgent</small></button></div>
+      <div id="manual-panel-p1" ><div class="route-form"><label>Point de départ<select id="samu1-origin"></select></label><label>Destination<select id="samu1-dest"></select></label></div><button disabled type="button" id="btn-dispatch-samu1" class="primary-btn dialog-submit"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#send"></use></svg>Engager SAMU-1</button></div><div id="manual-panel-p2" class="hidden"><div class="route-form"><label>Point de départ<select id="pciv2-origin"></select></label><label>Destination<select id="pciv2-dest"></select></label></div><button disabled type="button" id="btn-dispatch-pciv2" class="primary-btn dialog-submit"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#send"></use></svg>Engager PCIV-2</button></div>
+    </div>
+    <div id="call-dispatch" class="hidden"><div class="route-form triage-unit"><label>Unité à engager<select id="triage-unit"><option value="SAMU-1">SAMU-1 · SAMU</option><option value="PCIV-2">PCIV-2 · Protection civile</option></select></label></div><label for="triage-input" class="dialog-label">Description de l’appel simulé</label><textarea id="triage-input" rows="3" maxlength="400" placeholder="Ex. Accident grave près du Souk El Had, victime critique"></textarea><div class="preset-list"><span>Exemples</span>
+      <button type="button" class="triage-preset-btn" data-text="Arrêt cardiaque critique au Grand Stade Adrar">Stade Adrar</button><button type="button" class="triage-preset-btn" data-text="Accident grave près du Souk El Had, 2 victimes critiques">Souk El Had</button><button type="button" class="triage-preset-btn" data-text="Malaise léger près Université Ibn Zohr Dakhla, Protection Civile">Université</button></div>
+      <button disabled type="button" id="btn-triage-dispatch" class="primary-btn dialog-submit"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#send"></use></svg>Analyser et engager l’unité</button><div id="triage-result-box" class="hidden" role="status"></div></div>
+    <p id="dispatch-feedback" class="dialog-feedback" role="status"></p>
+  </dialog>
+  <dialog id="reset-dialog" aria-labelledby="reset-title"><header class="dialog-heading"><h2 id="reset-title">Réinitialiser la simulation ?</h2><button class="icon-btn" type="button" data-close-dialog aria-label="Fermer"><svg class="icon" aria-hidden="true"><use href="assets/icons.svg#x"></use></svg></button></header>
+    <p>Les missions en cours, le journal du réseau et les compteurs seront effacés. Les contrôleurs repasseront en service.</p><div class="dialog-actions"><button type="button" class="secondary-btn" data-close-dialog>Annuler</button><button type="button" class="primary-btn" id="confirm-reset">Réinitialiser</button></div>
+  </dialog>
+  <div id="toast-container" role="status" aria-live="polite"></div>
+
+  <!-- TAB 2: DISTRIBUTED SUPERVISION (REDIS TTL, MUTEX, LATENCY CHARTS & CHAOS) -->
+  <!-- ========================================================================= -->
+  <section id="view-supervision" class="hidden flex-1 overflow-y-auto custom-scrollbar p-5 space-y-4 bg-[#070d19]">
+    <div class="max-w-7xl mx-auto space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-white tracking-tight">📡 Supervision Distribuée &amp; Ingénierie du Chaos</h2>
+          <p class="text-xs text-slate-400">Observabilité temps réel : Heartbeats Redis (TTL 3s), Verrous d'Exclusion Mutuelle, Flux RabbitMQ, Sécurité X-API-Key &amp; Métriques Prometheus.</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <a id="link-prom-junction" href="/api/junction/metrics" target="_blank" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-900 hover:bg-slate-800 border border-slate-700 text-sky-300">Prometheus Junction (:8001/metrics)</a>
+          <a id="link-prom-routing" href="/api/routing/metrics" target="_blank" class="px-3 py-1.5 rounded-lg text-xs font-mono bg-slate-900 hover:bg-slate-800 border border-slate-700 text-emerald-300">Prometheus Routing (/metrics)</a>
+        </div>
+      </div>
+
+      <!-- Row 1: Real-Time Telemetry Canvas Charts -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-cyan-300">Latence de Routage en Temps Réel (ms)</h3>
+              <p class="text-[11px] text-slate-400">Calcul Dijkstra + Lecture groupée Redis MGET (150 clés)</p>
+            </div>
+            <span id="sup-latency-badge" class="px-2 py-1 rounded-lg font-mono text-xs font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0.0 ms</span>
+          </div>
+          <canvas id="chart-latency-live" height="140" class="w-full rounded-lg bg-[#070d19] border border-slate-800/80"></canvas>
+        </div>
+
+        <div class="glass-card p-4">
+          <div class="flex items-center justify-between mb-2">
+            <div>
+              <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300">Débit Messagerie RabbitMQ (msg/s)</h3>
+              <p class="text-[11px] text-slate-400">Files durables <code class="text-amber-300">iot.gps</code> • <code class="text-amber-300">iot.traffic</code> • <code class="text-amber-300">corridor.commands</code></p>
+            </div>
+            <div class="flex items-center gap-2 font-mono text-[11px]">
+              <span id="sup-gps-count" class="px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">GPS: 0</span>
+              <span id="sup-cmd-count" class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">CMD: 0</span>
+            </div>
+          </div>
+          <canvas id="chart-throughput-live" height="140" class="w-full rounded-lg bg-[#070d19] border border-slate-800/80"></canvas>
+        </div>
+      </div>
+
+      <!-- Row 2: Chaos Engineering & Security Control Deck -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass-card p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300 mb-1">🌐 Injection de Latence Réseau (C-V2X)</h3>
+          <p class="text-[11px] text-slate-400 mb-3">Simule une dégradation réseau sur les appels distribués.</p>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" class="chaos-lat-btn active" data-ms="0">0 ms<br><span class="text-[9px] text-slate-400">Nominal</span></button>
+            <button type="button" class="chaos-lat-btn" data-ms="250">+250 ms<br><span class="text-[9px] text-amber-300">4G Lente</span></button>
+            <button type="button" class="chaos-lat-btn" data-ms="600">+600 ms<br><span class="text-[9px] text-rose-300">Congestion</span></button>
+          </div>
+        </div>
+
+        <div class="glass-card p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-300 mb-1">⚡ Blackout Sectoriel (Multi-Pannes)</h3>
+          <p class="text-[11px] text-slate-400 mb-3">Coupe simultanément 3 contrôleurs d'un quartier d'Agadir.</p>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" class="chaos-blackout-btn" data-zone="center">💥 Secteur Centre</button>
+            <button type="button" class="chaos-blackout-btn" data-zone="east">💥 Secteur Est</button>
+            <button type="button" class="chaos-blackout-btn" data-zone="south">💥 Secteur Sud</button>
+            <button id="btn-sup-recover-all" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 cursor-pointer">✅ Tout Restaurer</button>
+          </div>
+        </div>
+
+        <div class="glass-card p-4">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-emerald-300 mb-1">🔒 Sécurité API Opérateur (X-API-Key)</h3>
+          <p class="text-[11px] text-slate-400 mb-3">Les endpoints critiques exigent une clé opérateur valide.</p>
+          <div class="space-y-2">
+            <button id="btn-test-unauth" type="button" class="w-full py-2 px-3 rounded-lg text-xs font-bold bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 border border-rose-500/40 cursor-pointer">
+              🛡️ Tester Appel Sans Clé (Preuve HTTP 401)
+            </button>
+            <div id="security-test-result" class="text-[11px] font-mono text-slate-400 bg-[#070d19] rounded-lg p-2 border border-slate-800">
+              Clé active : <span class="text-emerald-300">AGADIR-SAMU-2026</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 3: Live Redis Heartbeats TTL Table + Live Redis Mutex Locks -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="lg:col-span-2 glass-card p-4">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200">💓 Moniteur Live des Heartbeats Redis (15 Contrôleurs Agadir • TTL = 3s)</h3>
+            <span id="sup-hb-summary" class="text-xs font-mono font-bold text-emerald-400">15 / 15 ALIVE</span>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                  <th class="py-2 pr-2">Nœud</th>
+                  <th class="py-2 pr-2">Type</th>
+                  <th class="py-2 pr-2">Phase SPaT</th>
+                  <th class="py-2 pr-2">File Véh.</th>
+                  <th class="py-2 pr-2">Heartbeat TTL</th>
+                  <th class="py-2 text-right">Action Chaos</th>
+                </tr>
+              </thead>
+              <tbody id="sup-heartbeats-tbody" class="divide-y divide-slate-800/60 font-mono text-[11px]"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="glass-card p-4 flex flex-col">
+          <div class="flex items-center justify-between mb-3">
+            <h3 class="text-xs font-bold uppercase tracking-wider text-amber-300">🔐 Verrous Mutex Redis Actifs</h3>
+            <span id="sup-mutex-count" class="px-2 py-0.5 rounded font-mono text-[11px] bg-amber-500/15 text-amber-300 border border-amber-500/30">0 actif</span>
+          </div>
+          <div id="sup-mutex-list" class="space-y-2 flex-1">
+            <div class="rounded-lg border border-dashed border-slate-800 bg-[#070d19]/60 p-4 text-center text-xs text-slate-500">
+              Aucun verrou d'exclusion mutuelle actif. Lancez SAMU-1 ou « Conflit P1 vs P2 ».
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========================================================================= -->
+  <!-- TAB 3: ANALYTICS & COMPLETED MISSIONS (WITH VS WITHOUT GREEN-WAVE)        -->
+  <!-- ========================================================================= -->
+  <section id="view-analytics" class="hidden flex-1 overflow-y-auto custom-scrollbar p-5 bg-[#070d19]">
+    <div class="max-w-7xl mx-auto space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold text-white tracking-tight">📊 Analytique &amp; Impact « Avec vs. Sans Onde Verte »</h2>
+          <p class="text-xs text-slate-400">Comparaison expérimentale des temps d'intervention SAMU / Protection Civile enregistrés sur Agadir.</p>
+        </div>
+        <button id="btn-export-csv" type="button" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-emerald-600/20 hover:bg-emerald-600/35 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+          📥 Exporter Historique CSV
+        </button>
+      </div>
+
+      <!-- 4 Big Impact Cards -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="glass-card p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Missions Terminées</div>
+          <div id="ana-total" class="text-2xl font-mono font-extrabold text-white mt-1">0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Journalisées dans Redis</div>
+        </div>
+        <div class="glass-card p-4 border-emerald-500/30">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-300">Gain Moyen Onde Verte</div>
+          <div id="ana-saved-pct" class="text-2xl font-mono font-extrabold text-emerald-400 mt-1">0%</div>
+          <div id="ana-saved-s" class="text-[11px] text-emerald-300/80 mt-0.5">0s économisées / trajet</div>
+        </div>
+        <div class="glass-card p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Temps Moyen (Sans → Avec)</div>
+          <div class="flex items-baseline gap-1.5 mt-1 font-mono">
+            <span id="ana-baseline" class="text-lg font-bold text-rose-400">0s</span>
+            <span class="text-slate-500">→</span>
+            <span id="ana-gw" class="text-lg font-bold text-cyan-300">0s</span>
+          </div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Réduction délais feux rouges</div>
+        </div>
+        <div class="glass-card p-4">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">BHNS &amp; Résilience</div>
+          <div id="ana-bhns-reroutes" class="text-2xl font-mono font-extrabold text-cyan-300 mt-1">0 / 0</div>
+          <div class="text-[11px] text-slate-500 mt-0.5">Missions BHNS / Détours pannes</div>
+        </div>
+      </div>
+
+      <!-- Mission History Table with Visual Bar Comparison -->
+      <div class="glass-card p-4">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200 mb-3">Historique Détaillé des Missions d'Urgence</h3>
+        <div id="ana-empty" class="rounded-lg border border-dashed border-slate-800 bg-[#070d19]/60 p-8 text-center text-sm text-slate-400">
+          Aucune mission terminée pour l'instant. Lancez une ambulance sur la carte (vitesse <span class="font-mono text-cyan-300">2x</span> recommandée pour tester vite) — dès son arrivée à l'hôpital, son comparatif <strong>Sans vs Avec Onde Verte</strong> apparaîtra ici !
+        </div>
+        <div id="ana-table-wrap" class="hidden overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 text-[10px] uppercase tracking-wider text-slate-400">
+                <th class="py-2 pr-3">Heure</th>
+                <th class="py-2 pr-3">Véhicule</th>
+                <th class="py-2 pr-3">Trajet Agadir</th>
+                <th class="py-2 pr-3 w-64">Comparatif (Sans vs Avec Onde Verte)</th>
+                <th class="py-2 pr-3">Gain</th>
+                <th class="py-2">Badges</th>
+              </tr>
+            </thead>
+            <tbody id="ana-tbody" class="divide-y divide-slate-800/60"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <script src="assets/traffic_engine.js?v=3.2"></script>
+  <script src="app.js?v=3.2"></script>
+</body>
+</html>
+

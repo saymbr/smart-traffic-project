@@ -1,86 +1,70 @@
-# Smart Ambulance Routing: Agadir
-
-An intelligent system that computes the best route for an ambulance (Dijkstra's algorithm), avoids congested areas, reserves BHNS segments with Redis distributed locks, and prepares the traffic lights along its path.
-
-## How it works
-
-Ambulances lose precious time in traffic. This system receives the ambulance's GPS position and live traffic data, finds the lowest-cost route across the 15 intersections of Agadir, and sends commands to the intersections so the lights are ready before the ambulance arrives. When two ambulances compete for the same BHNS segment, a priority rule (P1 critical, P2 important) decides who gets exclusive access.
-
-## Architecture
-
-| Container | Owner | Role |
-|---|---|---|
-| routing-coordinator | Amabraa Said | Routing, P1/P2 priorities, commands to intersections |
-| redis | Amabraa Said | Distributed locks on BHNS segments |
-| rabbitmq | Ayoub Chafiki | Message bus |
-| iot-simulator | Ayoub Chafiki | GPS, traffic and BHNS simulation |
-| carrefours | Ayoub Bichou | Executes traffic light commands |
-| dashboard | Ayoub Bichou | Real-time visualization |
-
-Message formats, REST endpoints, failure handling and design decisions are documented in [ARCHITECTURE.md](ARCHITECTURE.md).
-
-## Tech stack
-
-Python, FastAPI, Dijkstra's algorithm, Redis, RabbitMQ, Docker Compose.
-
-## Quick start
-
+Smart Ambulance Routing — Agadir GreenWave & BHNS Amalway
+Distributed microservices platform for real-time SAMU emergency preemption ("Onde Verte") and Amalway BHNS corridor management across 15 intersections in Agadir (10 smart traffic lights + 5 unsignalized roundabouts).
+Architecture
+Service	Owner	Branch	Port(s)	Role
+`routing-coordinator`	Said Amabraa	`main`	`8000`	Weighted Dijkstra routing, P1/P2 Lua Redis locks, fault rerouting
+`iot-simulator` (`iot-gps`, `iot-traffic`, `iot-bhns`)	Ayoub Chafiki	`Ayoub_tache`	AMQP workers	Ambulance GPS, Souk El Had traffic (`SOUK001`), BHNS occupancy
+`junction-service`	Ayoub Bichou	`Bichoua_tache`	`8001`	15-node Agadir SPaT FSM, Redis TTL=3s heartbeats, fault injection, `TeamIntegration`
+`dashboard` (Nginx + Leaflet)	Ayoub Bichou	`Bichoua_tache`	`8501`	Live Agadir GreenWave map, supervision, analytics & API proxy
+`rabbitmq`	Shared infra	—	`5672` / `15672`	Topic exchange `traffic.events` & durable IoT queues
+`redis`	Shared infra	—	`6379`	Distributed Lua locks (`TTL 60s`), heartbeats (`TTL 3s`), shared state
+Message formats, REST endpoints, failure handling, and design decisions are documented in ARCHITECTURE.md and integration/README.md.
+Prerequisites
+Docker Desktop (with Docker Compose v2)
+Python 3.10+ (only if running `pytest` locally outside Docker)
+Quick Start (Full Integrated Stack)
 ```bash
-git clone https://github.com/YOUR-USERNAME/smart-traffic-project.git
+git clone https://github.com/saymbr/smart-traffic-project.git
 cd smart-traffic-project
-cp .env.example .env
-docker compose up --build
+docker compose up -d --build --wait
 ```
-
-- Routing API (Swagger): http://localhost:8000/docs
-- RabbitMQ management UI: http://localhost:15672 (guest / guest)
-- Dashboard: http://localhost:8501
-
-To run only the routing part (while the other services are not merged yet):
-
-```bash
-docker compose up --build redis rabbitmq routing-coordinator
-```
-
-## Example
-
-Request a route for a critical ambulance (P1) from Souk El Had (C7) to the CHU Souss-Massa (C15):
-
+(You can also run `docker compose -f compose.integration.yml up -d --build --wait`, or on Windows `.\integration\start.ps1 -SmokeTest`.)
+Exposed Endpoints
+GreenWave Dashboard: http://localhost:8501
+RabbitMQ Management UI: http://localhost:15672 (`integration` / `integration-local`)
+Routing Coordinator API (Swagger): http://localhost:8000/docs
+Junction Service API (Swagger): http://localhost:8001/docs
+Prometheus Metrics: http://localhost:8001/metrics
+Example Route Request (P1 Emergency: Souk El Had → CHU Souss-Massa)
 ```bash
 curl -X POST http://localhost:8000/route \
   -H "Content-Type: application/json" \
-  -d '{"ambulance_id":"A1","priority":"P1","origin_id":"C7","destination_id":"C15"}'
+  -d '{"ambulance_id":"SAMU-1","priority":"P1","origin_id":"N03_SOUK_EL_HAD","destination_id":"N15_CHU_SOUSS_MASSA"}'
 ```
-
-The response contains the path, estimated time, locked BHNS segments and the number of commands sent to the intersections.
-
-## Tests
-
+The response includes the computed path, ETA, locked BHNS segments, and commands dispatched to the intersections.
+Tests & Validation
 ```bash
-cd routing-coordinator
-pip install -r requirements-dev.txt
-pytest
+# End-to-end Docker integration test (13 checks across all services)
+docker compose run --rm smoke
+
+# Junction service, fault-recovery & integration unit tests (16 tests)
+pip install -r junction-service/requirements.txt pytest httpx
+pytest tests -v
+
+# Routing coordinator tests
+cd routing-coordinator && pip install -r requirements-dev.txt && pytest
+
+# IoT simulator tests (inside running container)
+docker compose exec -T iot-gps python -m pytest -q
 ```
-
-## Project structure
-
+Project Structure
+```text
+routing-coordinator/     Routing engine (FastAPI, Dijkstra, Redis Lua locks)
+iot-simulator/           GPS, traffic (SOUK001) & BHNS simulators (RabbitMQ)
+junction-service/        15 Agadir intersections, SPaT FSM, heartbeats & fault injection
+dashboard/               GreenWave real-time Leaflet map, supervision & analytics UI
+integration/             Nginx reverse proxy, smoke_test.py E2E suite & start.ps1
+tests/                   Functional, fault-recovery & integration pytest suites
+docs/                    Final report PDF, presentation PDF & experimental benchmarks
+compose.integration.yml  Full 8-container integrated Docker Compose stack
+docker-compose.yml       Default root Docker Compose stack
+ARCHITECTURE.md          Contracts and distributed architecture decisions
 ```
-routing-coordinator/   brain of the system (FastAPI, Dijkstra, Redis locks)
-iot-simulator/         GPS / traffic / BHNS simulators
-carrefours/            smart intersections
-dashboard/             real-time dashboard
-docker-compose.yml     starts the 6 containers
-ARCHITECTURE.md        contracts and technical decisions
-```
-
-## Team
-
-- **Amabraa Said**: project lead, routing coordinator and Redis
-- **Ayoub Chafiki**: IoT, GPS, traffic and RabbitMQ
-- **Ayoub Bichou**: intersections, dashboard and tests
-
-## Git workflow
-
-- One branch per ticket, named with the Jira key (for example `SAR-12-dijkstra`).
-- Open a pull request into `main` and get one review before merging.
-- Only the project lead edits the root `docker-compose.yml` and `ARCHITECTURE.md`.
+Deliverables & Experimental Results
+Project Report (PDF): docs/Rapport_Projet_Agadir_GreenWave.pdf
+Presentation (PDF): docs/Presentation_Agadir_GreenWave.pdf
+Benchmark Data & Charts: docs/experimental_results.csv, docs/charts/latency_vs_load.png, docs/charts/throughput_and_recovery.png
+Team
+Said Amabraa (`main`) — Project lead, Architecture, Routing Coordinator & Redis
+Ayoub Chafiki (`Ayoub_tache`) — IoT Simulators (GPS, Traffic, BHNS) & RabbitMQ
+Ayoub Bichou (`Bichoua_tache`) — Junction Service, GreenWave Dashboard, Integration & Tests
